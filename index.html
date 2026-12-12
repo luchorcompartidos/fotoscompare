@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="v0.1.1">
+<meta name="app-version" content="v0.2.0">
 <meta name="theme-color" content="#1d4ed8">
 <meta name="color-scheme" content="light dark">
 <script>try{var t=(JSON.parse(localStorage.getItem("fotoscompare_v1")||"{}").tema)||"sistema";document.documentElement.dataset.tema=(t==="oscuro"||(t==="sistema"&&matchMedia("(prefers-color-scheme: dark)").matches))?"dark":"light";}catch(e){}</script>
@@ -1928,7 +1928,10 @@ if(typeof module !== "undefined") module.exports = FC;
       al tocarlo abre el diálogo y no se le cambia el texto).
      1) El número escrito en el HTML se ve siempre (sin conexión, Apps Script, caché vieja).
      2) Fecha y Changelog desde las Releases de GitHub (sin conexión: última copia guardada).
-     3) Si GitHub tiene una versión más alta: aviso "Hay una versión nueva, recargá". -->
+     3) Si GitHub tiene una versión más alta: aviso "Hay una versión nueva, recargá".
+        Se consulta al abrir, al volver a la app y cada 30 min (mínimo 10 min entre consultas).
+     4) Al abrir: si la página llegó vieja (caché del navegador o de GitHub Pages) y GitHub ya tiene una
+        versión más alta, recarga sola una vez por versión, solo si todavía no se tocó nada (primeros 8 s). -->
 <style>
   .vs-ver{border:1px solid #d0d5dd;background:#fff;color:#555;font:600 12px system-ui,sans-serif;padding:3px 10px;border-radius:999px;cursor:pointer;vertical-align:middle}
   .vs-ver.new,[data-vs-open].new{border-color:#d97706;color:#d97706}
@@ -1943,7 +1946,7 @@ if(typeof module !== "undefined") module.exports = FC;
   .vs-dlg .vs-rel{border-top:1px solid #e5e7eb;padding:10px 0}.vs-dlg .vs-rel pre{white-space:pre-wrap;font:inherit;font-size:14px;color:#6b7280;margin:4px 0 0}
   .vs-dlg .vs-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
   @media print{.vs-ver,.vs-upd,.vs-dlg{display:none!important}}
-  .vs-dlg .vs-acts .vs-pri{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+  .vs-dlg .vs-acts .vs-pri{background:#4f46e5;border-color:#4f46e5;color:#fff}
 </style>
 <div class="vs-upd" id="vsUpd" role="status"><span id="vsUpdTxt">Hay una versión nueva, recargá.</span><button type="button" id="vsUpdBtn">Recargar</button></div>
 <dialog class="vs-dlg" id="vsDlg"></dialog>
@@ -1962,6 +1965,11 @@ if(typeof module !== "undefined") module.exports = FC;
   // Estado de la última consulta a GitHub: así el diálogo distingue "no está publicada" de "no se pudo consultar"
   let relsAt = 0; try{ relsAt = +localStorage.getItem(KEY+"_t") || 0; }catch(e){}
   let lastFail = false, loading = null;
+  // Recarga sola al abrir: solo si el usuario todavía no tocó nada (así no se pierde lo que esté escribiendo)
+  const T0 = Date.now(); let tocado = false;
+  ["pointerdown","keydown","input"].forEach(ev=>window.addEventListener(ev,()=>{ tocado = true; },{capture:true,passive:true}));
+  // Web instalada (Chrome/Edge → Instalar): se avisa igual; Recargar funciona dentro de la ventana de la app
+  const INSTALADA = !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
   // Si el diálogo quedó fuera del <body> (bloque pegado al final), lo movemos
   [$("vsUpd"),$("vsDlg")].forEach(el=>{ if(el && el.parentNode!==document.body) document.body.appendChild(el); });
   document.body.insertBefore($("vsUpd"), document.body.firstChild);
@@ -1977,6 +1985,7 @@ if(typeof module !== "undefined") module.exports = FC;
     document.querySelectorAll("[data-vs-open]").forEach(el=>{ el.classList.toggle("new", n); if(n) el.title = "Hay una versión nueva: "+ultima().tag; });
     $("vsUpd").classList.toggle("on", n);
     if(n) $("vsUpdTxt").textContent = GAS ? `Hay una versión nueva (${ultima().tag}): actualizá el script de Apps Script.`
+                                          : INSTALADA ? `Hay una versión nueva (${ultima().tag}): tocá Recargar (o cerrá y volvé a abrir la app).`
                                           : `Hay una versión nueva (${ultima().tag}), recargá.`;
   }
   function load(){ if(!loading) loading = doLoad().finally(()=>{ loading = null; }); return loading; }
@@ -1990,8 +1999,15 @@ if(typeof module !== "undefined") module.exports = FC;
         return { tag:x.tag_name, date:f.length?f[f.length-1]:(x.published_at||x.created_at), deArchivo:f.length>0, body:x.body||"" };
       }).sort((a,b)=>cmpV(a.tag,b.tag));
       try{ localStorage.setItem(KEY, JSON.stringify(rels)); }catch(e){}
-      show();
+      show(); autoRecarga();
     }catch(e){ lastFail = true; }
+  }
+  function autoRecarga(){
+    if(GAS || tocado || Date.now()-T0 > 8000 || !hayNueva()) return;
+    const k = "vs_auto_" + REPO, tag = ultima().tag;
+    // Una sola vez por versión: si GitHub Pages todavía no publicó la nueva, queda el aviso y no se repite
+    try{ if(sessionStorage.getItem(k) === tag) return; sessionStorage.setItem(k, tag); }catch(e){ return; }
+    recargar();
   }
   function recargar(){ if(GAS){ window.open(REL_URL, "_blank", "noopener"); return; } const u = new URL(location.href); u.searchParams.set("v", Date.now()); location.replace(u); }
   function dlg(html){
@@ -2029,6 +2045,8 @@ if(typeof module !== "undefined") module.exports = FC;
   // Se vuelve a consultar al volver a la app, si la información tiene más de 10 minutos
   document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && Date.now()-relsAt > 600000) load(); });
   window.addEventListener("online", ()=>load());
+  // Y cada 30 min, para la pestaña fija o la app instalada que queda abierta todo el día
+  setInterval(()=>{ if(Date.now()-relsAt > 600000) load(); }, 1800000);
 })();
 </script>
 <!-- ===== fin bloque Versión ===== -->

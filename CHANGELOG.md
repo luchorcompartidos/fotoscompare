@@ -1,0 +1,9 @@
+# FotosCompare · CHANGELOG
+
+> Lo más nuevo arriba. El detalle de cada versión está también en las Releases de GitHub.
+
+- **v0.2.0** (2026-12-12): bloque de versión nuevo (`plantilla/version-bloque.html`): aviso al abrir, al volver y cada 30 min; recarga sola una vez por versión si llegó una copia vieja (primeros 8 s, sin tocar); texto de web instalada.
+- **v0.1.1**: Takeout desde Drive, **Parte 1**: botón "☁️ Elegir los .zip en Drive" (selector de Google, permiso `drive.file`), lectura por tramos (Range) del índice y los `.json`, clave de API en "Configurar acceso a Google", ayuda.
+- **v0.1.0**: Revisar respaldos (con candados y "Apartar" reversible), Por carpeta, guardado de índices e historial (IndexedDB), alta en la caja de apps.
+- **v0.0.2**: Comparación visual (dHash), pestaña Duplicados, HEIC/HEIF/AVIF.
+- **v0.0.1**: Takeout (.zip con ZIP64 o carpeta), Picker de Google Fotos, carpeta/archivos locales, comparación por niveles, verificación de huella, CSV.
