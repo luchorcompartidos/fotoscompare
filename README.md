@@ -72,7 +72,8 @@ Sirve para decidir **con control** qué hacer con lo que ya está en la nube. La
 - **Nada viene marcado.** Se marca archivo por archivo, o "los visibles" del filtro actual, con confirmación.
 - **Solo se pueden marcar las copias exactas:** mismo tamaño y mismo nombre o fecha, o huella SHA-256 verificada.
   - Si la copia de la nube pesa menos (recomprimida por "Ahorro de espacio"), queda bloqueado.
-  - También quedan bloqueadas las coincidencias Fuerte, Visual o Probable, y las fotos elegidas en vivo, que no traen tamaño.
+  - También quedan bloqueadas las coincidencias Fuerte, Visual o Probable.
+- **✋ Fotos elegidas en vivo (Picker):** no traen tamaño, así que la app no puede comprobarlas. Si al verlas lado a lado son la misma foto, las podés **confirmar a mano**: de a una ("✋ Confirmar a mano") o en bloque ("✋ Confirmar a mano los visibles…", hasta 300, excluyendo las dudosas y con dos confirmaciones). Quedan marcadas como "Confirmada a mano"; "Marcar los visibles" no las toma. Al apartar se pide una confirmación más y el registro las anota como `manual`. Lo más seguro sigue siendo un Takeout con "Verificar huella".
 - **🛡️ Reglas de seguridad:** qué cuentas valen como respaldo, carpetas protegidas y "Exigir huella verificada".
 - **Avisos:** si el Takeout tiene más de 14 días o no se sabe su fecha.
 - **📦 Apartar** (PC con Chrome o Edge y carpeta elegida con "Elegir carpeta"): mueve los marcados a `_para_borrar` dentro de esa carpeta, manteniendo la estructura, y deja un `registro-….csv`. Con **⋯ → Apartados → Deshacer** vuelven a su lugar.

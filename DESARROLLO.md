@@ -11,7 +11,7 @@
 | URL publicada | https://luchorcompartidos.github.io/fotoscompare/ |
 | Tipo | Web HTML (un solo `index.html`, sin dependencias) |
 | Estado | Prototipo |
-| Última versión (Release) | v0.2.0 — 2026-12-12 |
+| Última versión (Release) | v0.2.1 — 2026-12-16 |
 | Se conecta con | Google Fotos (Picker), Google Drive (`drive.file`), Takeout |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; de GUIA-TECNICA.md, solo la sección del tema |
@@ -21,7 +21,7 @@
 - Objetivo: completar y probar la lectura de los .zip de Takeout directamente desde Drive.
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Prueba del usuario de v0.2.0 (bloque de versión nuevo) — listo cuando: con la app abierta, al salir una Release nueva aparece el aviso, y al abrirla después carga sola la última.
+1. Prueba del usuario de v0.2.0 y v0.2.1 — listo cuando: (a) con la app abierta, al salir una Release nueva aparece el aviso, y al abrirla después carga sola la última; (b) con fotos del Picker contra una carpeta de la PC, "✋ Confirmar a mano" (de a una y en bloque) deja marcarlas y apartarlas, y "Deshacer" las devuelve.
 2. Takeout desde Drive, Parte 2 — listo cuando: todo lo de abajo está hecho y probado:
    - Prueba completa en Chrome headless con `google.picker` y Drive simulados (`page.route`), como la del Picker de Fotos.
    - Renovar el token de Drive (dura 1 hora) sin volver a elegir los .zip (`getDriveToken` con `prompt: ""` desde un clic), y probarlo.
@@ -35,12 +35,14 @@
   - En el celular (web) no se pueden mover archivos: solo se revisa y se exporta el CSV (para apartar haría falta la APK).
   - Takeout no exporta la "Carpeta bloqueada".
   - Un índice guardado de Takeout no tiene los archivos: para la huella y las miniaturas hay que volver a cargar los .zip.
-  - El Picker y Drive no se probaron contra Google real.
+  - El Picker y Drive no se probaron contra Google real (tampoco las miniaturas grandes del Picker en "Confirmar a mano").
+  - La confirmación a mano no se guarda con el índice: al recargar la página hay que volver a confirmar.
 
 ## 4. Decisiones vigentes (no cambiar sin consultar)
 - **Nunca borrar.** La app solo identifica, marca y "aparta": mueve los archivos a `_para_borrar` dentro de la carpeta elegida, con registro CSV y "Deshacer". Nada de "Liberar espacio" como el de Google Fotos.
 - **Nada viene preseleccionado.** Para marcar en bloque: "Marcar los visibles", con confirmación.
-- **Solo copias exactas son marcables:** mismo tamaño más nombre o fecha (Exacto o Idéntico), o huella SHA-256 verificada. Fuerte, Visual, Probable y las fotos del Picker (sin tamaño) quedan bloqueadas; si la nube pesa menos (recompresión), también. Opciones del usuario: cuentas que valen como respaldo, carpetas protegidas y "Exigir huella".
+- **Solo copias exactas son marcables:** mismo tamaño más nombre o fecha (Exacto o Idéntico), o huella SHA-256 verificada. Fuerte y Visual y Probable quedan bloqueadas; si la nube pesa menos (recompresión), también. Opciones del usuario: cuentas que valen como respaldo, carpetas protegidas y "Exigir huella".
+- **Fotos del Picker (sin tamaño): confirmación a mano** (v0.2.1, pedido del usuario). Única excepción a "solo copias exactas": el usuario las ve lado a lado y las confirma, de a una o en bloque (hasta 300, con exclusión por pareja y dos casillas). Nunca entran en "Marcar los visibles"; al apartar se pide una casilla extra y el registro CSV anota `Confirmación = manual`. Carpetas protegidas y cuentas no elegidas siguen bloqueando.
 - **No le interesa "Recuperar lo que falta"**: el objetivo es liberar espacio físico con control.
 - **Takeout desde Drive con permiso acotado** (`drive.file` + selector de Google): la app solo ve los .zip que el usuario elige. No usar el permiso de todo Drive.
 - **Releases:** por defecto Patch, salvo que el usuario indique otro tipo para el chat (v0.2.0 salió Minor por pedido suyo). Se le puede sugerir Minor o Major, pero sin aplicarlo sin su respuesta.

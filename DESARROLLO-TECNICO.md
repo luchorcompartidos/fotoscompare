@@ -17,7 +17,7 @@ Un solo `index.html`, sin dependencias. Se arma desde tres fuentes con un script
 3. **app.js:** la interfaz.
    - Fuentes: Takeout, Picker y local. La carpeta local usa File System Access si existe; si no, `webkitdirectory`.
    - Compara y arma las filas (`buildRows`, `applyVisual`), con pestañas, miniaturas y CSV.
-   - Revisar respaldos: `estado()`, selección, `apartar()` y `verApartados()`. "Por carpeta" con `carpetas()`.
+   - Revisar respaldos: `estado()` (estados `ok`, `ver`, `blk`, `apa`, y para el Picker `conf`/`man` con `l._manual`), `marcable()`, selección, `confirmarUna()`/`confirmarVarios()` (vistas con `urlVista()`), `apartar()` y `verApartados()`. "Por carpeta" con `carpetas()`.
    - IndexedDB `fotoscompare` v2, con los stores `fuentes`, `historial`, `apartados` y `raices`.
 4. **Bloque de versión:** `plantilla/version-bloque.html` del repo home, tal cual (`LOG_FN` vacío), desde v0.2.0.
 
@@ -45,4 +45,5 @@ Pruebas que se usaron, con Chrome headless (Playwright) y archivos generados con
 - **Takeout de ejemplo:** `.json` con `supplemental-metadata`, nombres recortados, `(1)`, `-editado`, la misma foto en un álbum y una versión ZIP64.
 - **Carpeta local:** EXIF con huso horario, foto girada (orientación 6) con miniatura con barras, un video MP4 y un HEIC sintético.
 - **Picker:** respuestas simuladas con `page.route` y un objeto `google.accounts.oauth2` falso.
+- **Confirmar a mano (v0.2.1):** Picker simulado (`page.route` para sessions, mediaItems y `baseUrl` con CORS) + carpeta en OPFS: una por una, en bloque con exclusión, "Quitar confirmación", casilla extra al apartar y registro con `manual`.
 - **Apartar y deshacer:** sobre OPFS, reemplazando `window.showDirectoryPicker` por `navigator.storage.getDirectory()`. Servir con `python3 -m http.server`, porque OPFS e IndexedDB no funcionan en `file://`.

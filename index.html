@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="v0.2.0">
+<meta name="app-version" content="v0.2.1">
 <meta name="theme-color" content="#1d4ed8">
 <meta name="color-scheme" content="light dark">
 <script>try{var t=(JSON.parse(localStorage.getItem("fotoscompare_v1")||"{}").tema)||"sistema";document.documentElement.dataset.tema=(t==="oscuro"||(t==="sistema"&&matchMedia("(prefers-color-scheme: dark)").matches))?"dark":"light";}catch(e){}</script>
@@ -65,7 +65,9 @@
   table.carp td.n{text-align:right;white-space:nowrap}
   .bar{display:flex;height:8px;border-radius:9px;overflow:hidden;background:var(--chip);min-width:90px}
   .bar i{display:block;height:100%}
-  .est-ok{color:var(--ok)} .est-blk{color:var(--bad)} .est-ver{color:var(--mid)}
+  .est-ok{color:var(--ok)} .est-blk{color:var(--bad)} .est-ver{color:var(--mid)} .est-man{color:#7c3aed} .est-conf{color:var(--mid)}
+  .mpar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0} .mpar figure{margin:0;min-width:0} .mpar .mimg{aspect-ratio:1;background:var(--chip);border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--mut);padding:6px;overflow:hidden} .mpar .mimg img{width:100%;height:100%;object-fit:contain}
+  .mpar figcaption{font-size:12px;margin-top:4px;word-break:break-word} .mlist{max-height:55vh;overflow:auto;border:1px solid var(--bd);border-radius:10px;padding:6px 10px;margin:8px 0} .mlist .mrow{border-bottom:1px solid var(--bd);padding:6px 0} .mlist .mrow.excl{opacity:.4} .mlist .mpar{align-items:start} .mlist .mimg{width:120px;height:120px}
   .prog{height:6px;background:var(--chip);border-radius:9px;overflow:hidden;margin-top:8px}
   .prog i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
   .status{font-size:13px;color:var(--mut);margin-top:6px;min-height:18px}
@@ -221,7 +223,7 @@
       <select id="fKind"><option value="">Fotos y videos</option><option value="foto">Solo fotos</option><option value="video">Solo videos</option></select>
       <select id="fSrc"><option value="">Todas las fuentes</option></select>
       <select id="fDup" class="hide"><option value="">Dispositivo y nube</option><option value="local">Solo en el dispositivo</option><option value="nube">Solo en la nube</option></select>
-      <select id="fEst" class="hide"><option value="">Todos los estados</option><option value="ok">Se pueden marcar</option><option value="ver">Para verificar</option><option value="blk">Bloqueados</option><option value="apa">Apartados</option></select>
+      <select id="fEst" class="hide"><option value="">Todos los estados</option><option value="ok">Se pueden marcar</option><option value="ver">Para verificar</option><option value="conf">Para confirmar a mano</option><option value="man">Confirmadas a mano</option><option value="blk">Bloqueados</option><option value="apa">Apartados</option></select>
       <select id="fLv"><option value="">Todos los niveles</option><option value="exacto">Exacto</option><option value="identico">Idéntico (otro nombre)</option><option value="fuerte">Fuerte</option><option value="visual">Visual (misma imagen)</option><option value="probable">Probable</option><option value="dudoso">Dudoso</option></select>
     </div>
     <div id="pre"></div>
@@ -1450,7 +1452,7 @@ if(typeof module !== "undefined") module.exports = FC;
     $("#fDup").classList.toggle("hide", S.tab !== "dup");
     $("#fEst").classList.toggle("hide", S.tab !== "rev");
     $("#fLv").classList.toggle("hide", S.tab !== "ambos");
-    for(const s of [...S.sel]) if(!R.rows.rev.some(r => r.l === s && r.est === "ok")) S.sel.delete(s);
+    for(const s of [...S.sel]) if(!R.rows.rev.some(r => r.l === s && marcable(r))) S.sel.delete(s);
     renderList();
   }
   document.addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if(!b) return; S.tab = b.dataset.tab; S.shown = 100; renderRes(); });
@@ -1507,12 +1509,12 @@ if(typeof module !== "undefined") module.exports = FC;
     }
     $("#list").innerHTML = show.length ? show.map((r, i) => {
       if(S.tab === "rev"){
-        const ok = r.est === "ok", cls = {ok: "est-ok", blk: "est-blk", ver: "est-ver", apa: "mut"}[r.est];
-        const txt = {ok: "✔ Se puede marcar", blk: "⛔ Bloqueado", ver: "🔎 Para verificar", apa: "📦 Apartado"}[r.est];
+        const ok = marcable(r), cls = {ok: "est-ok", blk: "est-blk", ver: "est-ver", apa: "mut", conf: "est-conf", man: "est-man"}[r.est];
+        const txt = {ok: "✔ Se puede marcar", blk: "⛔ Bloqueado", ver: "🔎 Para verificar", apa: "📦 Apartado", conf: "✋ Para confirmar a mano", man: "✋ Confirmada a mano"}[r.est];
         const puedeVer = r.est !== "apa" && r.l.blob && r.c.ent && r.l.size === r.c.size && r.l._hashOk === undefined;
         return `<div class="it pair rv"><input type="checkbox" data-sel="${i}" ${ok ? "" : "disabled"} ${S.sel.has(r.l) ? "checked" : ""} title="${ok ? "Marcar" : "No se puede marcar: " + esc(r.motivo)}">${cell(r.l)}${cell(r.c)}
           <div class="acts"><b class="sm ${cls}">${txt}</b><span class="badge b-${r.m.lv}">${FC.LV_TXT[r.m.lv]}</span><div class="why mut" style="max-width:240px;text-align:right">${esc(r.motivo)}</div>
-          ${puedeVer ? `<button class="btn xs" data-hash="${i}" type="button">🔎 Verificar huella</button>` : ""}</div></div>`;
+          ${puedeVer ? `<button class="btn xs" data-hash="${i}" type="button">🔎 Verificar huella</button>` : ""}${r.est === "conf" ? `<button class="btn xs" data-man="${i}" type="button">✋ Confirmar a mano</button>` : ""}${r.est === "man" ? `<button class="btn xs" data-unman="${i}" type="button">Quitar confirmación</button>` : ""}</div></div>`;
       }
       if(S.tab === "dup") return `<div class="grp"><div class="gh"><b>${r.lado === "nube" ? "☁️ Nube" : "💻 Dispositivo"} · ${r.items.length} copias</b>
         <span class="badge ${r.visual ? "b-visual" : "b-exacto"}">${r.visual ? "Visual" : "Idénticos"}</span><span class="mut">${esc(r.why)}</span>
@@ -1676,6 +1678,7 @@ if(typeof module !== "undefined") module.exports = FC;
       <p>Muestra lo que está en el dispositivo <b>y</b> en la nube, para que <b>vos</b> decidas qué hacer. La app <b>nunca borra</b>:</p>
       <ul><li><b>Nada viene marcado.</b> Marcás archivo por archivo, o "los visibles" del filtro que elegiste, con confirmación.</li>
       <li>Solo se pueden marcar los que tienen <b>copia exacta</b> en la nube: mismo tamaño y mismo nombre o fecha, o huella verificada. Si la copia de la nube pesa menos (recomprimida por "Ahorro de espacio"), queda <b>bloqueado</b>.</li>
+      <li><b>✋ Fotos del Picker:</b> no traen tamaño, así que la app no puede comprobarlas. Si al verlas lado a lado son la misma foto, las podés <b>confirmar a mano</b> (de a una o "los visibles", hasta 300, excluyendo las dudosas) y quedan marcadas. Al apartar se pide una confirmación más y el registro las anota como "manual". Lo más seguro sigue siendo un Takeout con "Verificar huella".</li>
       <li>Elegís <b>qué cuentas valen como respaldo</b>, <b>carpetas protegidas</b> que nunca se tocan y si querés <b>exigir la huella verificada</b>.</li>
       <li><b>📦 Apartar</b> (solo en la PC, con Chrome o Edge y la carpeta elegida con "Elegir carpeta"): mueve los marcados a <code>_para_borrar</code> dentro de esa carpeta y deja un registro. Con <b>⋯ → Apartados</b> los devolvés a su lugar. El borrado definitivo lo hacés vos.</li>
       <li>En el celular se puede revisar y exportar la lista. <b>Cuidado:</b> en la app de Google Fotos, "Mover a la papelera" borra también de la nube; para borrar solo del celular usá "Eliminar del dispositivo" o el administrador de archivos.</li></ul>
@@ -1692,12 +1695,16 @@ if(typeof module !== "undefined") module.exports = FC;
   const cuentaOk = acc => !cfg.cuentasNo.includes(acc);
   const protegida = p => !!p && cfg.protegidas.some(x => p === x || p.startsWith(x + "/"));
   const enCarpeta = (l, k) => l.acc === k.acc && (!k.path || FC.dirName(l.path) === k.path || FC.dirName(l.path).startsWith(k.path + "/"));
+  function marcable(r){ return !!r && (r.est === "ok" || r.est === "man"); }
   function estado(r){
     const l = r.l, c = r.c, m = r.m;
     if(l.apartado){ r.motivo = "ya está apartado en _para_borrar"; return "apa"; }
     if(protegida(FC.dirName(l.path)) || protegida(l.path)){ r.motivo = "está en una carpeta protegida"; return "blk"; }
     if(!cuentaOk(c.acc)){ r.motivo = `la cuenta "${c.acc}" no está elegida como respaldo`; return "blk"; }
-    if(c.src === "picker"){ r.motivo = "las fotos elegidas en vivo no traen tamaño: no se puede confirmar que sea una copia exacta"; return "blk"; }
+    if(c.src === "picker"){
+      if(l._manual){ r.motivo = "confirmada a mano por vos: la viste lado a lado con la del Picker (no hay comparación exacta)"; return "man"; }
+      r.motivo = "las fotos elegidas en vivo no traen tamaño: no se puede confirmar que sea una copia exacta. Si al verlas lado a lado son la misma, la podés confirmar a mano"; return "conf";
+    }
     if(!c.size || !l.size || c.size !== l.size){ r.motivo = c.size && c.size < l.size ? "la copia de la nube pesa menos (posible recompresión): perderías calidad" : "la copia de la nube no tiene el mismo tamaño"; return "blk"; }
     if(l._hashOk === true){ r.motivo = "huella verificada: idénticos byte a byte"; return "ok"; }
     if(l._hashOk === false){ r.motivo = "la huella no coincide: el contenido es distinto"; return "blk"; }
@@ -1742,7 +1749,7 @@ if(typeof module !== "undefined") module.exports = FC;
     }
     const accs = [...new Set(S.cloud.map(s => s.acc))];
     const chipC = S.carpeta ? `<div class="row" style="margin:4px 0 8px"><span class="chip">📂 ${esc(S.carpeta.acc)}${S.carpeta.path ? " / " + esc(S.carpeta.path) : ""} <button data-carpx type="button" title="Quitar filtro">✕</button></span></div>` : "";
-    P.innerHTML = (S.tab === "rev" ? `<div class="note">La app <b>nunca borra</b>: nada viene marcado, solo se pueden marcar copias exactas y "Apartar" mueve los archivos a <code>_para_borrar</code> (se puede deshacer).${FSA ? "" : " En este navegador solo se puede revisar y exportar la lista."}</div>` : "") +
+    P.innerHTML = (S.tab === "rev" ? `<div class="note">La app <b>nunca borra</b>: nada viene marcado, solo se pueden marcar copias exactas (o fotos del Picker que confirmes a mano) y "Apartar" mueve los archivos a <code>_para_borrar</code> (se puede deshacer).${FSA ? "" : " En este navegador solo se puede revisar y exportar la lista."}</div>` : "") +
       avisos.map(x => `<div class="warn">⚠️ ${x}</div>`).join("") +
       `<details class="reglas"${S.reglasOpen ? " open" : ""}><summary>🛡️ Reglas de seguridad</summary>
         <div style="margin-top:8px"><b class="sm">Cuentas que valen como respaldo</b><div class="row" style="margin-top:4px">${accs.map(x => `<label class="chk"><input type="checkbox" data-cta="${esc(x)}" ${cuentaOk(x) ? "checked" : ""}> ${esc(x)}</label>`).join("") || '<span class="mut sm">Sin cuentas cargadas.</span>'}</div></div>
@@ -1764,17 +1771,18 @@ if(typeof module !== "undefined") module.exports = FC;
   });
   document.addEventListener("change", e => {
     const c = e.target.closest("[data-sel]"); if(!c) return;
-    const r = S.cur[+c.dataset.sel]; if(!r || r.est !== "ok"){ c.checked = false; return; }
+    const r = S.cur[+c.dataset.sel]; if(!marcable(r)){ c.checked = false; return; }
     if(c.checked) S.sel.add(r.l); else S.sel.delete(r.l);
     renderSel();
   });
-  const selRows = () => S.res ? S.res.rows.rev.filter(r => S.sel.has(r.l) && r.est === "ok") : [];
+  const selRows = () => S.res ? S.res.rows.rev.filter(r => S.sel.has(r.l) && marcable(r)) : [];
   function renderSel(){
     const rs = selRows(), b = rs.reduce((a, r) => a + r.l.size, 0);
     $("#selbar").innerHTML = `<b>${num(rs.length)} marcado${rs.length === 1 ? "" : "s"}</b><span class="mut sm">${fmtSize(b)}</span><span class="sp" style="flex:1"></span>
       <button class="btn xs" id="selVis" type="button">☑ Marcar los visibles que se puedan</button>
       <button class="btn xs" id="selNone" type="button" ${rs.length ? "" : "disabled"}>Desmarcar todo</button>
       <button class="btn xs" id="selHash" type="button">🔎 Verificar huellas</button>
+      <button class="btn xs" id="selMan" type="button" ${filtered().some(r => r.est === "conf") ? "" : "disabled"} title="Fotos del Picker: revisarlas lado a lado y confirmarlas vos">✋ Confirmar a mano los visibles…</button>
       <button class="btn xs" id="selCsv" type="button" ${rs.length ? "" : "disabled"}>⬇ CSV de lo marcado</button>
       <button class="btn xs pri" id="selApa" type="button" ${rs.length && FSA ? "" : "disabled"} title="${FSA ? "" : "Solo en la PC con Chrome o Edge"}">📦 Apartar…</button>`;
     $("#selVis").onclick = () => {
@@ -1795,10 +1803,11 @@ if(typeof module !== "undefined") module.exports = FC;
       refrescarRev();
     };
     $("#selApa").onclick = () => apartar();
+    $("#selMan").onclick = () => confirmarVarios(filtered().filter(r => r.est === "conf"));
   }
   function csvRev(rows, nombre){
     const q = v => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const E = {ok: "Se puede marcar", blk: "Bloqueado", ver: "Para verificar", apa: "Apartado"};
+    const E = {ok: "Se puede marcar", blk: "Bloqueado", ver: "Para verificar", apa: "Apartado", conf: "Para confirmar a mano", man: "Confirmada a mano"};
     const lines = [["Estado", "Motivo", "Nivel", "Huella", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Nube: nombre", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta"].join(";")];
     rows.forEach(r => lines.push([E[r.est], r.motivo, FC.LV_TXT[r.m.lv], r.l._hashOk === true ? "idénticos" : r.l._hashOk === false ? "distintos" : "", r.l.name, fmtD(r.l.date), r.l.size, r.l.acc, r.l.path, r.c.name, r.c.size || "", r.c.acc, r.c.path].map(q).join(";")));
     bajar(lines, nombre);
@@ -1809,6 +1818,73 @@ if(typeof module !== "undefined") module.exports = FC;
     nodes.forEach(n => lines.push([n.acc, n.path || "(todo)", n.n, n.b, n.ok[0], n.ok[1], n.prob[0], n.no[0], n.no[1], protegida(n.path) ? "sí" : ""].map(q).join(";")));
     bajar(lines, "carpetas");
   }
+
+  // ---------- Confirmar a mano (fotos del Picker, sin tamaño) ----------
+  async function urlVista(it, big){
+    try{
+      if(it.src === "picker"){
+        if(!it.baseUrl) return {txt: "Sin vista previa"};
+        if(!(Date.now() < it.tokExp)) return {txt: "El acceso a Google Fotos venció: volvé a conectar el Picker para ver la foto"};
+        const rr = await fetch(it.baseUrl + (big ? "=w600-h600" : "=w240-h240"), {headers: {Authorization: "Bearer " + it.tok}});
+        return rr.ok ? {url: URL.createObjectURL(await rr.blob())} : {txt: "No se pudo traer la foto de Google Fotos"};
+      }
+      if(it.kind === "foto" && SHOWABLE.includes(FC.ext(it.file)) && it.size <= 25 * 1048576){
+        const b = it.blob || (it.ent && await FC.entBlob(it.ent));
+        if(b) return {url: URL.createObjectURL(b)};
+      }
+      return {txt: it.kind === "video" ? "Video: compará nombre, fecha y duración" : "Sin vista previa (HEIC, RAW o archivo grande): compará nombre, fecha y medidas"};
+    }catch(e){ return {txt: "No se pudo mostrar: " + e.message}; }
+  }
+  const usados = [];
+  function soltarVistas(){ usados.splice(0).forEach(u => URL.revokeObjectURL(u)); }
+  async function pintarVistas(d, rows, big){
+    const els = [...d.querySelectorAll("[data-mimg]")];
+    let k = 0;
+    const uno = async () => { while(k < els.length){ const el = els[k++], [i, lado] = el.dataset.mimg.split(":"), r = rows[+i]; if(!d.open) return;
+      const v = await urlVista(lado === "l" ? r.l : r.c, big); if(v.url){ usados.push(v.url); el.innerHTML = `<img src="${v.url}" alt="">`; } else el.textContent = v.txt; } };
+    await Promise.all([uno(), uno(), uno(), uno()]);
+  }
+  const parHtml = (r, i) => `<div class="mpar"><figure><div class="mimg" data-mimg="${i}:l">Cargando…</div><figcaption>💻 <b>${esc(r.l.name)}</b><br>${r.l.date ? fmtD(r.l.date) : "sin fecha"} · ${fmtSize(r.l.size)}${r.l.w ? ` · ${r.l.w}×${r.l.h}` : ""}<br><span class="mut">${esc(r.l.path)}</span></figcaption></figure>
+    <figure><div class="mimg" data-mimg="${i}:c">Cargando…</div><figcaption>☁️ <b>${esc(r.c.name)}</b><br>${r.c.date ? fmtD(r.c.date) : "sin fecha"}${r.c.w ? ` · ${r.c.w}×${r.c.h}` : ""}<br><span class="mut">${esc(r.c.acc)} · ${FC.LV_TXT[r.m.lv]}: ${esc(r.m.why || "")}</span></figcaption></figure></div>`;
+  function confirmarUna(r){
+    if(!r || r.est !== "conf") return;
+    const d = dlg(`<h3>✋ Confirmar a mano</h3>
+      <p class="sm">La foto del Picker no trae tamaño, así que la app <b>no puede comprobar</b> que sea una copia exacta. Mirá las dos y confirmala solo si es la misma foto.</p>
+      ${parHtml(r, 0)}
+      <div class="warn">Si la de Google Fotos está guardada en calidad reducida ("Ahorro de espacio"), al borrar la del disco perdés el original. Si tenés dudas, usá un Takeout y "Verificar huella".</div>
+      <label class="chk"><input type="checkbox" id="mnChk"> Revisé las dos y es la misma foto</label>
+      <div class="acts"><button class="btn" data-x type="button">Cancelar</button><button class="btn pri" id="mnOk" type="button" disabled>Confirmar y marcar</button></div>`);
+    d.addEventListener("close", soltarVistas, {once: true});
+    const chk = d.querySelector("#mnChk"), ok = d.querySelector("#mnOk");
+    chk.onchange = () => ok.disabled = !chk.checked;
+    ok.onclick = () => { r.l._manual = true; S.sel.add(r.l); d.close(); refrescarRev(); toast("Confirmada a mano y marcada."); };
+    pintarVistas(d, [r], true);
+  }
+  const MAX_MAN = 300;
+  function confirmarVarios(rows){
+    if(!rows.length){ toast("No hay fotos para confirmar a mano en la vista actual."); return; }
+    if(rows.length > MAX_MAN){ dlg(`<h3>✋ Confirmar a mano los visibles</h3><p>Hay <b>${num(rows.length)}</b> fotos para confirmar en la vista actual. Para revisarlas bien, se confirman de a <b>${MAX_MAN}</b> como máximo: filtrá por carpeta (📂 Por carpeta → 🔍 Revisar) o con la búsqueda.</p><div class="acts"><button class="btn pri" data-x type="button">Entendido</button></div>`); return; }
+    const excl = new Set();
+    const d = dlg(`<h3>✋ Confirmar a mano los visibles</h3>
+      <p class="sm">Son <b>${num(rows.length)}</b> fotos del Picker (sin tamaño: la app <b>no puede comprobar</b> que sean copias exactas). Revisá cada pareja y <b>excluí</b> las que no sean la misma foto o te generen dudas.</p>
+      <div class="mlist">${rows.map((r, i) => `<div class="mrow" data-mrow="${i}">${parHtml(r, i).replace('<div class="mpar">', '<div class="mpar">').replace("</div>\n", "</div>")}<label class="chk xs"><input type="checkbox" data-mex="${i}"> Excluir esta</label></div>`).join("")}</div>
+      <div class="status" id="mnCnt"></div>
+      <label class="chk"><input type="checkbox" id="mnChk1"> Revisé las parejas una por una</label>
+      <label class="chk"><input type="checkbox" id="mnChk2"> Entiendo que no hay comparación exacta: la app confía en mi revisión</label>
+      <div class="acts"><button class="btn" data-x type="button">Cancelar</button><button class="btn pri" id="mnOk" type="button" disabled>Confirmar y marcar</button></div>`);
+    d.addEventListener("close", soltarVistas, {once: true});
+    const c1 = d.querySelector("#mnChk1"), c2 = d.querySelector("#mnChk2"), ok = d.querySelector("#mnOk");
+    const upd = () => { const n = rows.length - excl.size; d.querySelector("#mnCnt").textContent = `Se van a confirmar ${num(n)} de ${num(rows.length)}${excl.size ? ` (${num(excl.size)} excluida${excl.size === 1 ? "" : "s"})` : ""}.`; ok.textContent = `Confirmar y marcar ${num(n)}`; ok.disabled = !(c1.checked && c2.checked && n > 0); };
+    d.querySelectorAll("[data-mex]").forEach(x => x.onchange = () => { const i = +x.dataset.mex; if(x.checked) excl.add(i); else excl.delete(i); d.querySelector(`[data-mrow="${i}"]`).classList.toggle("excl", x.checked); upd(); });
+    c1.onchange = c2.onchange = upd; upd();
+    ok.onclick = () => { let n = 0; rows.forEach((r, i) => { if(!excl.has(i) && r.est === "conf"){ r.l._manual = true; S.sel.add(r.l); n++; } }); d.close(); refrescarRev(); toast(`${num(n)} confirmada${n === 1 ? "" : "s"} a mano y marcada${n === 1 ? "" : "s"}.`); };
+    pintarVistas(d, rows, false);
+  }
+  document.addEventListener("click", e => {
+    const m = e.target.closest("[data-man]"), u = e.target.closest("[data-unman]");
+    if(m && S.tab === "rev") confirmarUna(S.cur[+m.dataset.man]);
+    if(u && S.tab === "rev"){ const r = S.cur[+u.dataset.unman]; if(r){ r.l._manual = false; S.sel.delete(r.l); refrescarRev(); } }
+  });
 
   // ---------- Apartar (mover a _para_borrar) y deshacer ----------
   async function dirDe(root, parts, create){ let d = root; for(const p of parts) d = await d.getDirectoryHandle(p, {create}); return d; }
@@ -1838,7 +1914,7 @@ if(typeof module !== "undefined") module.exports = FC;
     const rs = selRows(); if(!rs.length) return;
     const conRaiz = rs.filter(r => { const s = srcDe(r.l); return s && s.root && r.l.rel; }), sin = rs.length - conRaiz.length;
     const roots = [...new Set(conRaiz.map(r => srcDe(r.l)))];
-    const b = conRaiz.reduce((a, r) => a + r.l.size, 0);
+    const b = conRaiz.reduce((a, r) => a + r.l.size, 0), nMan = conRaiz.filter(r => r.est === "man").length;
     const porCarpeta = {}; conRaiz.forEach(r => { const k = FC.dirName(r.l.path) || r.l.acc; porCarpeta[k] = (porCarpeta[k] || 0) + 1; });
     const top = Object.entries(porCarpeta).sort((x, y) => y[1] - x[1]).slice(0, 6);
     const d = dlg(`<h3>📦 Apartar a _para_borrar</h3>
@@ -1848,14 +1924,17 @@ if(typeof module !== "undefined") module.exports = FC;
       <p class="sm"><b>Ejemplos:</b> ${conRaiz.slice(0, 8).map(r => esc(r.l.name)).join(", ")}${conRaiz.length > 8 ? "…" : ""}</p>` : ""}
       ${sin ? `<div class="warn">${num(sin)} marcado${sin === 1 ? "" : "s"} no se pueden apartar porque vienen de "Elegir archivos" o de un índice guardado sin reconectar. Para esos, exportá el CSV.</div>` : ""}
       ${conRaiz.length ? `<p class="sm mut">Se guarda un registro en <code>_para_borrar</code> y en este navegador. Con <b>⋯ → Apartados</b> los podés devolver a su lugar. El borrado definitivo lo hacés vos.</p>
+      ${nMan ? `<div class="warn">✋ <b>${num(nMan)}</b> de estos ${nMan === 1 ? "fue confirmado" : "fueron confirmados"} <b>a mano</b> (fotos del Picker, sin comparación exacta). En el registro quedan anotados como "manual".</div>
+      <label class="chk"><input type="checkbox" id="apChk2"> Entiendo que ${nMan === 1 ? "ese no fue comprobado" : "esos no fueron comprobados"} por la app</label>` : ""}
       <label class="chk"><input type="checkbox" id="apChk"> Revisé la lista y quiero moverlos a _para_borrar</label>
       <div class="prog hide" id="apProg"><i></i></div><div class="status" id="apSt"></div>` : ""}
       <div class="acts"><button class="btn" data-x type="button">Cancelar</button>${conRaiz.length ? '<button class="btn pri" id="apOk" type="button" disabled>Apartar</button>' : ""}</div>`);
     if(!conRaiz.length) return;
-    const chk = d.querySelector("#apChk"), ok = d.querySelector("#apOk");
-    chk.onchange = () => ok.disabled = !chk.checked;
+    const chk = d.querySelector("#apChk"), chk2 = d.querySelector("#apChk2"), ok = d.querySelector("#apOk");
+    chk.onchange = () => ok.disabled = !(chk.checked && (!chk2 || chk2.checked));
+    if(chk2) chk2.onchange = chk.onchange;
     ok.onclick = async () => {
-      ok.disabled = true; chk.disabled = true;
+      ok.disabled = true; chk.disabled = true; if(chk2) chk2.disabled = true;
       const perms = new Map();
       for(const s of roots){ try{ let p = await s.root.queryPermission({mode: "readwrite"}); if(p !== "granted") p = await s.root.requestPermission({mode: "readwrite"}); perms.set(s, p === "granted"); }catch(e){ perms.set(s, false); } }
       let i = 0, okn = 0; const errs = [];
@@ -1865,7 +1944,7 @@ if(typeof module !== "undefined") module.exports = FC;
         if(!perms.get(s)){ errs.push(`${s.root.name}: no se dio permiso para modificar la carpeta`); i += rs2.length; continue; }
         const log = [];
         for(const r of rs2){
-          try{ const dest = await mover(s.root, r.l.rel, "_para_borrar/" + r.l.rel); log.push({rel: r.l.rel, dest, size: r.l.size, name: r.l.name}); r.l.apartado = true; r.l.blob = null; S.sel.delete(r.l); okn++; }
+          try{ const conf = r.est === "man" ? "manual" : "exacta", dest = await mover(s.root, r.l.rel, "_para_borrar/" + r.l.rel); log.push({rel: r.l.rel, dest, size: r.l.size, name: r.l.name, conf}); r.l.apartado = true; r.l.blob = null; S.sel.delete(r.l); okn++; }
           catch(e){ errs.push(`${r.l.rel}: ${e.message}`); }
           i++; d.querySelector("#apProg").classList.remove("hide"); d.querySelector("#apProg").firstChild.style.width = Math.round(i * 100 / conRaiz.length) + "%";
           d.querySelector("#apSt").textContent = `Moviendo ${i} de ${conRaiz.length}…`;
@@ -1873,7 +1952,7 @@ if(typeof module !== "undefined") module.exports = FC;
         if(log.length){
           try{
             const dir = await dirDe(s.root, ["_para_borrar"], true), fh = await dir.getFileHandle(`registro-${tss}.csv`, {create: true}), w = await fh.createWritable();
-            await w.write("﻿Ruta original;Ruta en _para_borrar;Tamaño (bytes)\r\n" + log.map(x => [x.rel, x.dest, x.size].join(";")).join("\r\n")); await w.close();
+            await w.write("﻿Ruta original;Ruta en _para_borrar;Tamaño (bytes);Confirmación\r\n" + log.map(x => [x.rel, x.dest, x.size, x.conf].join(";")).join("\r\n")); await w.close();
           }catch(e){ errs.push("No se pudo escribir el registro en la carpeta: " + e.message); }
           const oid = s.root.name + "-" + tss;
           S.raices.set("ap-" + oid, s.root);
