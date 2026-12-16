@@ -46,4 +46,5 @@ Pruebas que se usaron, con Chrome headless (Playwright) y archivos generados con
 - **Carpeta local:** EXIF con huso horario, foto girada (orientación 6) con miniatura con barras, un video MP4 y un HEIC sintético.
 - **Picker:** respuestas simuladas con `page.route` y un objeto `google.accounts.oauth2` falso.
 - **Confirmar a mano (v0.2.1):** Picker simulado (`page.route` para sessions, mediaItems y `baseUrl` con CORS) + carpeta en OPFS: una por una, en bloque con exclusión, "Quitar confirmación", casilla extra al apartar y registro con `manual`.
+- **De dónde es cada archivo (v0.2.2):** fuente con `equipo`, `carpeta` y `ubic` (se guardan con el índice); `ligar()` pone `it._dev` en cada archivo; `carpetaDe()`, `raizTxt()` y `eqDe()` arman los textos. Prueba: Takeout .zip + carpeta en OPFS con ubicación `D:\Fotos` + "Elegir archivos" como celular.
 - **Apartar y deshacer:** sobre OPFS, reemplazando `window.showDirectoryPicker` por `navigator.storage.getDirectory()`. Servir con `python3 -m http.server`, porque OPFS e IndexedDB no funcionan en `file://`.

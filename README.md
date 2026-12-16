@@ -30,6 +30,7 @@ Usa el ID de cliente web del proyecto de Google Cloud de `multigdrive`. Se puede
 
 - **PC:** "Elegir carpeta".
 - **Celular:** "Elegir archivos" (abre la galería).
+- **De dónde es cada archivo (v0.2.2):** se elige si es la PC o el celular y, opcionalmente, se escribe la ubicación (por ejemplo `D:\Fotos`), porque el navegador solo informa el nombre de la carpeta elegida. En las fuentes, en "Se compara: …", en cada archivo de los resultados, en "Por carpeta", al confirmar a mano, al apartar, en "Apartados", en el historial y en los CSV (columna "Carpeta") se indica el equipo, la carpeta elegida y la carpeta completa de cada archivo.
 
 De cada archivo se lee:
 - la fecha EXIF y las dimensiones (JPEG, PNG, HEIC/HEIF y AVIF);

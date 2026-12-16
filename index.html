@@ -169,8 +169,13 @@
       <div class="sm mut">Carpetas de fotos y videos de la PC, o una copia de las del celular.</div>
       <div class="sub">
         <div class="row">
+          <select id="locEq" title="Qué equipo es"><option value="pc">🖥️ PC</option><option value="cel">📱 Celular</option></select>
           <input type="text" id="locAcc" placeholder="Nombre (ej. PC, Celular)" style="flex:1;min-width:160px">
         </div>
+        <div class="row" style="margin-top:8px">
+          <input type="text" id="locUbic" placeholder="Ubicación en el equipo (opcional, ej. D:\Fotos o DCIM/Camera)" style="flex:1;min-width:200px">
+        </div>
+        <div class="xs mut" style="margin-top:4px">El navegador solo informa el nombre de la carpeta elegida, no su ruta completa. Si escribís la ubicación, se muestra junto a cada archivo para saber de dónde es.</div>
         <div class="row" style="margin-top:8px">
           <button class="btn" id="locDirBtn" type="button">📁 Elegir carpeta</button>
           <button class="btn" id="locFilesBtn" type="button">🖼️ Elegir archivos</button>
@@ -206,6 +211,7 @@
     <div class="row"><h2 style="margin:0;flex:1">📊 Resultado</h2>
       <button class="btn xs" id="csvTab" type="button">⬇ CSV de esta pestaña</button>
       <button class="btn xs" id="csvAll" type="button">⬇ CSV completo</button></div>
+    <div class="sm" id="cmpQue" style="margin:4px 0 8px"></div>
     <div class="tiles" id="tiles"></div>
     <div class="vis">
       <div class="row">
@@ -932,16 +938,32 @@ if(typeof module !== "undefined") module.exports = FC;
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", aplicarTema);
   aplicarTema();
 
+  // ---------- Dispositivo: equipo, carpeta elegida y ubicación ----------
+  const EQ = {pc: ["🖥️", "PC"], cel: ["📱", "Celular"]};
+  const eqDe = s => EQ[s && s.equipo] || ["💻", "Dispositivo"];
+  // Cada archivo local apunta a su fuente (no se guarda: KEEP no lo incluye)
+  function ligar(src){ for(const it of src.items) it._dev = src; return src; }
+  const juntar = (base, segs) => { const sep = base.includes("\\") ? "\\" : "/"; return [base.replace(/[\\/]+$/, "")].concat(segs).join(sep); };
+  // "carpeta «Fotos» · en D:\Fotos" (lo que eligió el usuario)
+  const raizTxt = s => (s.carpeta ? `carpeta «${s.carpeta}»` : "archivos elegidos sueltos (sin carpeta)") + (s.ubic ? ` · en ${s.ubic}` : "");
+  const devTxt = s => `${eqDe(s)[0]} ${s.acc} · ${raizTxt(s)}`;
+  // Carpeta (ruta completa si se conoce la ubicación) que contiene un archivo local, o una carpeta del árbol (dir)
+  function carpetaDe(it, dir){
+    const s = it._dev; dir = dir === undefined ? FC.dirName(it.path) : dir;
+    if(s && s.ubic) return s.carpeta ? juntar(s.ubic, dir.split("/").filter(Boolean).slice(1)) : juntar(s.ubic, dir.split("/").filter(Boolean));
+    return dir || "(sin carpeta: archivos elegidos sueltos)";
+  }
+
   // ---------- Fuentes: listado ----------
   function renderSources(){
-    const row = (s, side) => `<div class="src"><div class="t"><b>${s.kind === "takeout" ? "📦" : s.kind === "picker" ? "🔑" : "💻"} ${esc(s.acc)}</b>
-      <div class="xs mut">${s.kind === "takeout" ? "Takeout" : s.kind === "picker" ? "Fotos elegidas en Google Fotos" : "Dispositivo"} · ${num(s.items.length)} archivo${s.items.length === 1 ? "" : "s"}${s.note ? " · " + esc(s.note) : ""}</div></div>
+    const row = (s, side) => `<div class="src"><div class="t"><b>${s.kind === "takeout" ? "📦" : s.kind === "picker" ? "🔑" : eqDe(s)[0]} ${esc(s.acc)}</b>
+      <div class="xs mut">${s.kind === "takeout" ? "Takeout" : s.kind === "picker" ? "Fotos elegidas en Google Fotos" : esc(eqDe(s)[1] + " · " + raizTxt(s))} · ${num(s.items.length)} archivo${s.items.length === 1 ? "" : "s"}${s.note ? " · " + esc(s.note) : ""}</div></div>
       <button class="btn xs" data-del="${side}:${s.id}" type="button" title="Quitar">✕</button></div>`;
     $("#cloudList").innerHTML = S.cloud.map(s => row(s, "c")).join("");
     $("#localList").innerHTML = S.local.map(s => row(s, "l")).join("");
     const ok = S.cloud.length && S.local.length;
     $("#cmpBtn").disabled = !ok;
-    $("#cmpInfo").textContent = ok ? `${num(S.cloud.reduce((a, s) => a + s.items.length, 0))} en la nube · ${num(S.local.reduce((a, s) => a + s.items.length, 0))} en el dispositivo` : "Agregá al menos una fuente de la nube y una del dispositivo.";
+    $("#cmpInfo").textContent = ok ? `${num(S.cloud.reduce((a, s) => a + s.items.length, 0))} en la nube · ${num(S.local.reduce((a, s) => a + s.items.length, 0))} en ${S.local.map(s => s.acc + " (" + (s.carpeta ? "«" + s.carpeta + "»" : "archivos sueltos") + ")").join(", ")}` : "Agregá al menos una fuente de la nube y una del dispositivo.";
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-del]"); if(!b) return;
@@ -1168,6 +1190,7 @@ if(typeof module !== "undefined") module.exports = FC;
 
   // ---------- Dispositivo ----------
   const FSA = typeof window.showDirectoryPicker === "function";
+  if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) $("#locEq").value = "cel";
   $("#locDirBtn").onclick = async () => {
     if(!FSA) return $("#locDir").click();
     let root;
@@ -1200,6 +1223,8 @@ if(typeof module !== "undefined") module.exports = FC;
     if(!list.length){ st("#locSt", opt.total ? "⚠️ No hay fotos ni videos entre los archivos elegidos." : "", !!opt.total); return; }
     const acc = opt.acc || $("#locAcc").value.trim() || nextAcc("l");
     const rootName = opt.root ? opt.root.name : "";
+    const equipo = opt.equipo || $("#locEq").value, ubic = opt.ubic !== undefined ? opt.ubic : $("#locUbic").value.trim();
+    const carpeta = rootName || (list[0].rel.includes("/") ? list[0].rel.split("/")[0] : "");
     st("#locSt", `Leyendo ${num(list.length)} archivos…`); prog("#locProg", 0, list.length);
     const items = new Array(list.length); let reus = 0;
     await pool(list, 6, async (x, i) => {
@@ -1213,12 +1238,12 @@ if(typeof module !== "undefined") module.exports = FC;
     }, (a, b) => { prog("#locProg", a, b); st("#locSt", `Leyendo ${num(a)} de ${num(b)} archivos…`); });
     prog("#locProg");
     const ign = (opt.total || list.length) - list.length;
-    const src = {id: S.nid++, kind: "local", acc, items, root: opt.root || null, sid: opt.sid, fecha: Date.now(),
+    const src = {id: S.nid++, kind: "local", acc, items, root: opt.root || null, sid: opt.sid, fecha: Date.now(), equipo, carpeta, ubic,
       note: (opt.root ? "carpeta conectada" : "solo lectura") + (ign > 0 ? ` · ${num(ign)} archivos que no son fotos ni videos ignorados` : "")};
-    S.local.push(src); guardarFuente(src);
+    ligar(src); S.local.push(src); guardarFuente(src);
     const debil = items.filter(x => !x.date || x.date.kind === "archivo").length;
-    st("#locSt", `✅ ${num(items.length)} fotos y videos de <b>${esc(acc)}</b>.` + (reus ? ` ${num(reus)} sin cambios desde la última vez.` : "") + (debil ? ` ${num(debil)} sin fecha de captura (se usa la del archivo, que es menos confiable).` : ""));
-    $("#locAcc").value = "";
+    st("#locSt", `✅ ${num(items.length)} fotos y videos de <b>${esc(acc)}</b> (${esc(raizTxt(src))}).` + (reus ? ` ${num(reus)} sin cambios desde la última vez.` : "") + (debil ? ` ${num(debil)} sin fecha de captura (se usa la del archivo, que es menos confiable).` : ""));
+    $("#locAcc").value = ""; $("#locUbic").value = "";
     renderSources();
   }
 
@@ -1242,7 +1267,7 @@ if(typeof module !== "undefined") module.exports = FC;
     // Los accesos a carpetas se guardan aparte y solo se leen al reconectar
     try{
       if(src.root){ await DB.put("raices", {id: src.sid, root: src.root}); S.raices.set(src.sid, src.root); }
-      await DB.put("fuentes", {sid: src.sid, kind: src.kind, acc: src.acc, note: (src.note || "").replace(/ · índice guardado$/, ""), fecha: src.fecha || 0, savedAt: Date.now(), conRaiz: !!(src.root || src.conRaiz), items: src.items.map(limpio)});
+      await DB.put("fuentes", {sid: src.sid, kind: src.kind, acc: src.acc, note: (src.note || "").replace(/ · índice guardado$/, ""), fecha: src.fecha || 0, savedAt: Date.now(), conRaiz: !!(src.root || src.conRaiz), equipo: src.equipo, carpeta: src.carpeta, ubic: src.ubic, items: src.items.map(limpio)});
       renderSaved();
     }
     catch(e){ toast("No se pudo guardar en este navegador: " + e.message); }
@@ -1255,8 +1280,8 @@ if(typeof module !== "undefined") module.exports = FC;
     $("#savedCard").classList.toggle("hide", !L.length);
     const usadas = new Set(S.cloud.concat(S.local).map(s => s.sid));
     L.sort((x, y) => y.savedAt - x.savedAt);
-    $("#savedList").innerHTML = L.map(s => `<div class="src"><div class="t"><b>${s.kind === "takeout" ? "📦" : s.kind === "picker" ? "🔑" : "💻"} ${esc(s.acc)}</b>
-      <div class="xs mut">${s.kind === "takeout" ? "Takeout" : s.kind === "picker" ? "Fotos elegidas" : "Dispositivo"} · ${num(s.items.length)} archivos · guardada el ${new Date(s.savedAt).toLocaleString("es-AR", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"})}${s.kind === "takeout" && s.fecha ? " · Takeout del " + new Date(s.fecha).toLocaleDateString("es-AR") : ""}</div></div>
+    $("#savedList").innerHTML = L.map(s => `<div class="src"><div class="t"><b>${s.kind === "takeout" ? "📦" : s.kind === "picker" ? "🔑" : eqDe(s)[0]} ${esc(s.acc)}</b>
+      <div class="xs mut">${s.kind === "takeout" ? "Takeout" : s.kind === "picker" ? "Fotos elegidas" : esc(eqDe(s)[1] + " · " + raizTxt(s))} · ${num(s.items.length)} archivos · guardada el ${new Date(s.savedAt).toLocaleString("es-AR", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"})}${s.kind === "takeout" && s.fecha ? " · Takeout del " + new Date(s.fecha).toLocaleDateString("es-AR") : ""}</div></div>
       ${usadas.has(s.sid) ? '<span class="badge">en uso</span>' : `<button class="btn xs" data-use="${esc(s.sid)}" type="button">${s.conRaiz ? "Reconectar carpeta" : "Usar"}</button>`}
       <button class="btn xs" data-unsave="${esc(s.sid)}" type="button" title="Borrar de este navegador">🗑</button></div>`).join("");
   }
@@ -1277,13 +1302,14 @@ if(typeof module !== "undefined") module.exports = FC;
         if(p === "granted"){
           st("#locSt", "Revisando la carpeta…");
           const list = await recorrer(rr);
-          await addLocal(list, {root: rr, total: list.total, acc: s.acc, sid: s.sid, cache: new Map(s.items.map(x => [x.rel, x]))});
+          await addLocal(list, {root: rr, total: list.total, acc: s.acc, sid: s.sid, equipo: s.equipo, ubic: s.ubic || "", cache: new Map(s.items.map(x => [x.rel, x]))});
           renderSaved(); return;
         }
       }catch(err){}
       toast("No se pudo reconectar la carpeta: se usa el índice guardado (sin miniaturas ni apartar).");
     }
-    const src = {id: S.nid++, kind: s.kind, acc: s.acc, items: s.items, sid: s.sid, fecha: s.fecha, conRaiz: !!s.conRaiz, guardada: true, note: (s.note || "") + " · índice guardado"};
+    const src = {id: S.nid++, kind: s.kind, acc: s.acc, items: s.items, sid: s.sid, fecha: s.fecha, conRaiz: !!s.conRaiz, guardada: true, equipo: s.equipo, carpeta: s.carpeta !== undefined ? s.carpeta : ((s.items[0] && s.items[0].path.includes("/")) ? s.items[0].path.split("/")[0] : ""), ubic: s.ubic || "", note: (s.note || "") + " · índice guardado"};
+    if(s.kind === "local") ligar(src);
     (s.kind === "local" ? S.local : S.cloud).push(src);
     renderSources(); renderSaved();
   });
@@ -1294,7 +1320,7 @@ if(typeof module !== "undefined") module.exports = FC;
   async function guardarHistorial(R, extra){
     if(!cfg.guardar) return;
     const sum = (rows, f) => rows.reduce((a, r) => a + (f(r) || 0), 0);
-    const h = {at: Date.now(), extra: extra || "", fuentes: S.cloud.map(s => ({lado: "nube", acc: s.acc, kind: s.kind, n: s.items.length})).concat(S.local.map(s => ({lado: "local", acc: s.acc, kind: s.kind, n: s.items.length}))),
+    const h = {at: Date.now(), extra: extra || "", fuentes: S.cloud.map(s => ({lado: "nube", acc: s.acc, kind: s.kind, n: s.items.length})).concat(S.local.map(s => ({lado: "local", acc: s.acc, kind: s.kind, n: s.items.length, equipo: s.equipo, carpeta: s.carpeta, ubic: s.ubic}))),
       nube: R.cloud.length, local: R.local.length, soloNube: R.rows.nube.length, soloLocal: R.rows.local.length, ambos: R.rows.ambos.length, dudosos: R.rows.dudoso.length,
       dups: R.dups.length, libera: sum(R.dups, g => g.libera), seguro: sum(R.rows.rev.filter(r => r.est === "ok"), r => r.l.size), localBytes: sum(R.local, x => x.size)};
     try{ await DB.put("historial", h); }catch(e){}
@@ -1303,7 +1329,7 @@ if(typeof module !== "undefined") module.exports = FC;
     let H = []; try{ H = (await DB.all("historial")).sort((a, b) => b.at - a.at); }catch(e){}
     const d = dlg(`<h3>🕘 Historial de comparaciones</h3>${H.length ? `<div style="max-height:60vh;overflow:auto"><table class="carp"><tr><th>Fecha</th><th>Fuentes</th><th class="n">Solo nube</th><th class="n">Solo disp.</th><th class="n">En ambos</th><th class="n">Copia exacta</th><th class="n">Duplicados</th></tr>
       ${H.map(h => `<tr><td>${new Date(h.at).toLocaleString("es-AR", {day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit"})}${h.extra ? `<div class="xs mut">${esc(h.extra)}</div>` : ""}</td>
-        <td class="xs">${h.fuentes.map(f => (f.lado === "nube" ? "☁️ " : "💻 ") + esc(f.acc) + " (" + num(f.n) + ")").join("<br>")}</td>
+        <td class="xs">${h.fuentes.map(f => (f.lado === "nube" ? "☁️ " + esc(f.acc) : esc(f.carpeta !== undefined ? devTxt(f) : "💻 " + f.acc)) + " (" + num(f.n) + ")").join("<br>")}</td>
         <td class="n">${num(h.soloNube)}</td><td class="n">${num(h.soloLocal)}</td><td class="n">${num(h.ambos)}</td><td class="n">${fmtSize(h.seguro)}</td><td class="n">${num(h.dups)}<div class="xs mut">${fmtSize(h.libera)}</div></td></tr>`).join("")}</table></div>` : '<p class="mut">Todavía no hay comparaciones guardadas.</p>'}
       <div class="acts">${H.length ? '<button class="btn" id="hClr" type="button">Borrar historial</button>' : ""}<button class="btn pri" data-x type="button">Cerrar</button></div>`);
     const c = d.querySelector("#hClr"); if(c) c.onclick = async () => { await DB.clear("historial"); verHistorial(); };
@@ -1330,7 +1356,9 @@ if(typeof module !== "undefined") module.exports = FC;
     R.rows.rev.forEach(r => r.est = estado(r));
     R.rows.carp = carpetas(R);
     S.res = R;
-    const srcs = [...new Set(S.cloud.map(s => "☁️ " + s.acc).concat(S.local.map(s => "💻 " + s.acc)))];
+    const srcs = [...new Set(S.cloud.map(s => "☁️ " + s.acc).concat(S.local.map(s => eqDe(s)[0] + " " + s.acc)))];
+    const kTxt = s => s.kind === "takeout" ? "Takeout" : "fotos elegidas";
+    $("#cmpQue").innerHTML = `<b>Se compara:</b> ${S.cloud.map(s => `☁️ ${esc(s.acc)} (${kTxt(s)})`).join(", ")} <b>contra</b> ${S.local.map(s => `${eqDe(s)[0]} <b>${esc(s.acc)}</b> — ${esc(raizTxt(s))}`).join("; ")}`;
     const prev = $("#fSrc").value;
     $("#fSrc").innerHTML = '<option value="">Todas las fuentes</option>' + srcs.map(s => `<option>${esc(s)}</option>`).join("");
     if(srcs.includes(prev)) $("#fSrc").value = prev;
@@ -1457,11 +1485,11 @@ if(typeof module !== "undefined") module.exports = FC;
   }
   document.addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if(!b) return; S.tab = b.dataset.tab; S.shown = 100; renderRes(); });
   ["#fQ", "#fKind", "#fSrc", "#fLv", "#fDup", "#fEst"].forEach(id => $(id).addEventListener("input", () => { S.shown = 100; renderList(); }));
-  const srcLbl = it => (it.src === "local" ? "💻 " : "☁️ ") + it.acc;
+  const srcLbl = it => (it.src === "local" ? eqDe(it._dev)[0] + " " : "☁️ ") + it.acc;
   function filtered(){
     const q = $("#fQ").value.trim().toLowerCase(), k = $("#fKind").value, sr = $("#fSrc").value, lv = S.tab === "ambos" ? $("#fLv").value : "";
     const ld = S.tab === "dup" ? $("#fDup").value : "", es = S.tab === "rev" ? $("#fEst").value : "";
-    if(S.tab === "carp") return S.res.rows.carp.filter(n => (!sr || sr === "💻 " + n.acc) && (!q || (n.acc + "/" + n.path).toLowerCase().includes(q)));
+    if(S.tab === "carp") return S.res.rows.carp.filter(n => (!sr || sr === n.lbl) && (!q || (n.acc + "/" + n.path).toLowerCase().includes(q)));
     return S.res.rows[S.tab].filter(r => {
       if(es && r.est !== es) return false;
       if(S.tab === "rev" && S.carpeta && !enCarpeta(r.l, S.carpeta)) return false;
@@ -1482,7 +1510,7 @@ if(typeof module !== "undefined") module.exports = FC;
     return `<div class="th" data-th="${thumbKey(it)}">${it.kind === "video" ? "🎬" : "🖼️"}</div>
       <div><div class="nm">${esc(it.name)}${it.edited ? ' <span class="badge">editada</span>' : ""}</div>
       <div class="meta">${d} · ${fmtSize(it.size)}${dims}</div>
-      <div class="meta">${esc(srcLbl(it))} · ${esc(it.path)}${alb}</div></div>`;
+      ${it.src === "local" ? `<div class="meta" title="Ruta dentro de la carpeta elegida: ${esc(it.path)}">${esc(srcLbl(it))} · 📁 ${esc(carpetaDe(it))}</div>` : `<div class="meta">${esc(srcLbl(it))} · ${esc(it.path)}${alb}</div>`}</div>`;
   }
   const thumbs = new Map(), thumbIt = new Map();
   let thumbN = 0;
@@ -1496,7 +1524,7 @@ if(typeof module !== "undefined") module.exports = FC;
     if(S.tab === "carp"){
       $("#list").innerHTML = show.length ? `<div style="overflow:auto"><table class="carp"><tr><th>Carpeta</th><th class="n">Archivos</th><th class="n">Tamaño</th><th>Respaldo</th><th class="n">Copia exacta</th><th></th></tr>${show.map(n => {
         const pb = x => n.b ? (x / n.b * 100) : 0, prot = protegida(n.path) && n.path;
-        return `<tr><td style="padding-left:${6 + n.depth * 16}px">${n.depth ? "📁" : "💻"} <b>${esc(n.name)}</b>${prot ? ' <span class="badge b-dudoso">🔒 protegida</span>' : ""}</td>
+        return `<tr><td style="padding-left:${6 + n.depth * 16}px">${n.depth ? "📁" : eqDe(n.s)[0]} <b>${esc(n.name)}</b>${prot ? ' <span class="badge b-dudoso">🔒 protegida</span>' : ""}${n.donde && (!n.depth || (n.s && n.s.ubic)) ? `<div class="xs mut">${esc(n.donde)}</div>` : ""}</td>
           <td class="n">${num(n.n)}</td><td class="n">${fmtSize(n.b)}</td>
           <td><div class="bar" title="Verde: copia exacta · Amarillo: coincidencia no exacta · Rojo: sin respaldo"><i style="width:${pb(n.ok[1])}%;background:var(--ok)"></i><i style="width:${pb(n.prob[1])}%;background:var(--mid)"></i><i style="width:${pb(n.no[1])}%;background:var(--bad)"></i></div>
             <div class="xs mut">${num(n.ok[0])} exactas · ${num(n.prob[0])} no exactas · ${num(n.no[0])} sin respaldo</div></td>
@@ -1580,13 +1608,13 @@ if(typeof module !== "undefined") module.exports = FC;
   // ---------- CSV ----------
   function csv(rowsByCat){
     const q = v => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const H = ["Categoría", "Nivel", "Motivo", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Nube: nombre", "Nube: fecha", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta", "Nube: álbumes"];
+    const H = ["Categoría", "Nivel", "Motivo", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Dispositivo: carpeta", "Nube: nombre", "Nube: fecha", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta", "Nube: álbumes"];
     const CAT = {nube: "Solo en la nube", local: "Solo en el dispositivo", ambos: "En ambos", dudoso: "Dudoso"};
     const lines = [H.join(";")];
     for(const [cat, rows] of rowsByCat) for(const r of rows){
       const l = r.l, c = r.c;
       lines.push([CAT[cat], r.m ? FC.LV_TXT[r.m.lv] : "", r.m ? r.m.why : "",
-        l ? l.name : "", l ? fmtD(l.date) : "", l ? l.size : "", l ? l.acc : "", l ? l.path : "",
+        l ? l.name : "", l ? fmtD(l.date) : "", l ? l.size : "", l ? l.acc : "", l ? l.path : "", l ? carpetaDe(l) : "",
         c ? c.name : "", c ? fmtD(c.date) : "", c ? (c.size || "") : "", c ? c.acc : "", c ? c.path : "", c && c.albums ? c.albums.join(", ") : ""].map(q).join(";"));
     }
     const a = document.createElement("a");
@@ -1596,8 +1624,8 @@ if(typeof module !== "undefined") module.exports = FC;
   }
   function csvDup(groups){
     const q = v => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const lines = [["Grupo", "Lado", "Tipo", "Motivo", "Se liberarían (bytes)", "Nombre", "Fecha", "Tamaño (bytes)", "Origen", "Ruta"].join(";")];
-    groups.forEach((g, i) => g.items.forEach(it => lines.push([i + 1, g.lado === "nube" ? "Nube" : "Dispositivo", g.visual ? "Visual" : "Idénticos", g.why, g.libera, it.name, fmtD(it.date), it.size || "", it.acc, it.path].map(q).join(";"))));
+    const lines = [["Grupo", "Lado", "Tipo", "Motivo", "Se liberarían (bytes)", "Nombre", "Fecha", "Tamaño (bytes)", "Origen", "Ruta", "Carpeta"].join(";")];
+    groups.forEach((g, i) => g.items.forEach(it => lines.push([i + 1, g.lado === "nube" ? "Nube" : "Dispositivo", g.visual ? "Visual" : "Idénticos", g.why, g.libera, it.name, fmtD(it.date), it.size || "", it.acc, it.path, it.src === "local" ? carpetaDe(it) : ""].map(q).join(";"))));
     bajar(lines, "duplicados");
   }
   function bajar(lines, nombre){
@@ -1659,6 +1687,7 @@ if(typeof module !== "undefined") module.exports = FC;
       <h4>3. Dispositivo</h4>
       <ul><li><b>PC</b>: "Elegir carpeta" (por ejemplo Imágenes o la copia del celular). El navegador pide confirmar que la página puede leerla.</li>
       <li><b>Celular</b>: "Elegir archivos" abre la galería; seleccioná las fotos y videos a comparar.</li>
+      <li><b>De dónde es cada archivo</b>: elegí si es la PC o el celular y, si querés, escribí la ubicación (por ejemplo <code>D:\\Fotos</code>). El navegador solo informa el nombre de la carpeta elegida; con la ubicación, cada archivo muestra su carpeta completa en los resultados, en "Por carpeta", al confirmar a mano, al apartar y en los CSV.</li>
       <li>Se lee la fecha y el tamaño de JPEG, PNG, <b>HEIC/HEIF</b>, AVIF, MP4 y MOV.</li></ul>
       <h4>Niveles de coincidencia</h4>
       <ul><li><span class="badge b-exacto">Exacto</span> mismo nombre y mismo tamaño.</li>
@@ -1733,7 +1762,7 @@ if(typeof module !== "undefined") module.exports = FC;
       for(let d = 0; d <= segs.length; d++){
         const path = segs.slice(0, d).join("/"), key = l.acc + "|" + path;
         let n = M.get(key);
-        if(!n) M.set(key, n = {key, acc: l.acc, path, name: d ? segs[d - 1] : l.acc, depth: d, n: 0, b: 0, ok: [0, 0], prob: [0, 0], no: [0, 0]});
+        if(!n) M.set(key, n = {key, acc: l.acc, path, name: d ? segs[d - 1] : l.acc, depth: d, lbl: srcLbl(l), s: l._dev, donde: d ? carpetaDe(l, path) : (l._dev ? raizTxt(l._dev) : ""), n: 0, b: 0, ok: [0, 0], prob: [0, 0], no: [0, 0]});
         n.n++; n.b += l.size || 0; n[e][0]++; n[e][1] += l.size || 0;
       }
     }
@@ -1748,7 +1777,7 @@ if(typeof module !== "undefined") module.exports = FC;
       else { const dias = Math.floor((Date.now() - s.fecha) / 864e5); if(dias > 14) avisos.push(`El Takeout de <b>${esc(s.acc)}</b> tiene ${dias} días: algo pudo haberse borrado de la nube después. Conviene pedir uno nuevo antes de apartar.`); }
     }
     const accs = [...new Set(S.cloud.map(s => s.acc))];
-    const chipC = S.carpeta ? `<div class="row" style="margin:4px 0 8px"><span class="chip">📂 ${esc(S.carpeta.acc)}${S.carpeta.path ? " / " + esc(S.carpeta.path) : ""} <button data-carpx type="button" title="Quitar filtro">✕</button></span></div>` : "";
+    const chipC = S.carpeta ? `<div class="row" style="margin:4px 0 8px"><span class="chip">📂 ${esc(S.carpeta.acc)}${S.carpeta.path ? " / " + esc(S.carpeta.path) : ""}${S.carpeta.donde ? " (" + esc(S.carpeta.donde) + ")" : ""} <button data-carpx type="button" title="Quitar filtro">✕</button></span></div>` : "";
     P.innerHTML = (S.tab === "rev" ? `<div class="note">La app <b>nunca borra</b>: nada viene marcado, solo se pueden marcar copias exactas (o fotos del Picker que confirmes a mano) y "Apartar" mueve los archivos a <code>_para_borrar</code> (se puede deshacer).${FSA ? "" : " En este navegador solo se puede revisar y exportar la lista."}</div>` : "") +
       avisos.map(x => `<div class="warn">⚠️ ${x}</div>`).join("") +
       `<details class="reglas"${S.reglasOpen ? " open" : ""}><summary>🛡️ Reglas de seguridad</summary>
@@ -1766,7 +1795,7 @@ if(typeof module !== "undefined") module.exports = FC;
   }
   document.addEventListener("click", e => {
     const rc = e.target.closest("[data-revc]"), pr = e.target.closest("[data-prot]");
-    if(rc){ const n = S.res.rows.carp.find(x => x.key === rc.dataset.revc); if(n){ S.carpeta = {acc: n.acc, path: n.path}; S.tab = "rev"; S.shown = 100; renderRes(); } }
+    if(rc){ const n = S.res.rows.carp.find(x => x.key === rc.dataset.revc); if(n){ S.carpeta = {acc: n.acc, path: n.path, donde: n.depth && n.s && n.s.ubic ? n.donde : ""}; S.tab = "rev"; S.shown = 100; renderRes(); } }
     if(pr){ const p = pr.dataset.prot; if(cfg.protegidas.includes(p)) cfg.protegidas = cfg.protegidas.filter(x => x !== p); else cfg.protegidas.push(p); saveCfg(); refrescarRev(); }
   });
   document.addEventListener("change", e => {
@@ -1808,8 +1837,8 @@ if(typeof module !== "undefined") module.exports = FC;
   function csvRev(rows, nombre){
     const q = v => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const E = {ok: "Se puede marcar", blk: "Bloqueado", ver: "Para verificar", apa: "Apartado", conf: "Para confirmar a mano", man: "Confirmada a mano"};
-    const lines = [["Estado", "Motivo", "Nivel", "Huella", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Nube: nombre", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta"].join(";")];
-    rows.forEach(r => lines.push([E[r.est], r.motivo, FC.LV_TXT[r.m.lv], r.l._hashOk === true ? "idénticos" : r.l._hashOk === false ? "distintos" : "", r.l.name, fmtD(r.l.date), r.l.size, r.l.acc, r.l.path, r.c.name, r.c.size || "", r.c.acc, r.c.path].map(q).join(";")));
+    const lines = [["Estado", "Motivo", "Nivel", "Huella", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Dispositivo: carpeta", "Nube: nombre", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta"].join(";")];
+    rows.forEach(r => lines.push([E[r.est], r.motivo, FC.LV_TXT[r.m.lv], r.l._hashOk === true ? "idénticos" : r.l._hashOk === false ? "distintos" : "", r.l.name, fmtD(r.l.date), r.l.size, r.l.acc, r.l.path, carpetaDe(r.l), r.c.name, r.c.size || "", r.c.acc, r.c.path].map(q).join(";")));
     bajar(lines, nombre);
   }
   function csvCarp(nodes){
@@ -1844,7 +1873,7 @@ if(typeof module !== "undefined") module.exports = FC;
       const v = await urlVista(lado === "l" ? r.l : r.c, big); if(v.url){ usados.push(v.url); el.innerHTML = `<img src="${v.url}" alt="">`; } else el.textContent = v.txt; } };
     await Promise.all([uno(), uno(), uno(), uno()]);
   }
-  const parHtml = (r, i) => `<div class="mpar"><figure><div class="mimg" data-mimg="${i}:l">Cargando…</div><figcaption>💻 <b>${esc(r.l.name)}</b><br>${r.l.date ? fmtD(r.l.date) : "sin fecha"} · ${fmtSize(r.l.size)}${r.l.w ? ` · ${r.l.w}×${r.l.h}` : ""}<br><span class="mut">${esc(r.l.path)}</span></figcaption></figure>
+  const parHtml = (r, i) => `<div class="mpar"><figure><div class="mimg" data-mimg="${i}:l">Cargando…</div><figcaption>${eqDe(r.l._dev)[0]} <b>${esc(r.l.name)}</b><br>${r.l.date ? fmtD(r.l.date) : "sin fecha"} · ${fmtSize(r.l.size)}${r.l.w ? ` · ${r.l.w}×${r.l.h}` : ""}<br><span class="mut">${esc(r.l.acc)} · 📁 ${esc(carpetaDe(r.l))}</span></figcaption></figure>
     <figure><div class="mimg" data-mimg="${i}:c">Cargando…</div><figcaption>☁️ <b>${esc(r.c.name)}</b><br>${r.c.date ? fmtD(r.c.date) : "sin fecha"}${r.c.w ? ` · ${r.c.w}×${r.c.h}` : ""}<br><span class="mut">${esc(r.c.acc)} · ${FC.LV_TXT[r.m.lv]}: ${esc(r.m.why || "")}</span></figcaption></figure></div>`;
   function confirmarUna(r){
     if(!r || r.est !== "conf") return;
@@ -1915,11 +1944,11 @@ if(typeof module !== "undefined") module.exports = FC;
     const conRaiz = rs.filter(r => { const s = srcDe(r.l); return s && s.root && r.l.rel; }), sin = rs.length - conRaiz.length;
     const roots = [...new Set(conRaiz.map(r => srcDe(r.l)))];
     const b = conRaiz.reduce((a, r) => a + r.l.size, 0), nMan = conRaiz.filter(r => r.est === "man").length;
-    const porCarpeta = {}; conRaiz.forEach(r => { const k = FC.dirName(r.l.path) || r.l.acc; porCarpeta[k] = (porCarpeta[k] || 0) + 1; });
+    const porCarpeta = {}; conRaiz.forEach(r => { const k = r.l.acc + " · " + carpetaDe(r.l); porCarpeta[k] = (porCarpeta[k] || 0) + 1; });
     const top = Object.entries(porCarpeta).sort((x, y) => y[1] - x[1]).slice(0, 6);
     const d = dlg(`<h3>📦 Apartar a _para_borrar</h3>
       ${conRaiz.length ? `<p>Se van a <b>mover</b> (no borrar) <b>${num(conRaiz.length)}</b> archivo${conRaiz.length === 1 ? "" : "s"} (${fmtSize(b)}) a:</p>
-      <ul class="sm">${roots.map(s => `<li><code>${esc(s.root.name)}/_para_borrar/</code> (se mantiene la estructura de carpetas)</li>`).join("")}</ul>
+      <ul class="sm">${roots.map(s => `<li>${eqDe(s)[0]} <b>${esc(s.acc)}</b>: <code>${esc(s.ubic ? juntar(s.ubic, ["_para_borrar", ""]) : s.root.name + "/_para_borrar/")}</code> (dentro de la carpeta elegida «${esc(s.root.name)}»; se mantiene la estructura de carpetas)</li>`).join("")}</ul>
       <p class="sm"><b>Carpetas:</b> ${top.map(([k, n]) => `${esc(k)} (${n})`).join(" · ")}${Object.keys(porCarpeta).length > 6 ? " · …" : ""}</p>
       <p class="sm"><b>Ejemplos:</b> ${conRaiz.slice(0, 8).map(r => esc(r.l.name)).join(", ")}${conRaiz.length > 8 ? "…" : ""}</p>` : ""}
       ${sin ? `<div class="warn">${num(sin)} marcado${sin === 1 ? "" : "s"} no se pueden apartar porque vienen de "Elegir archivos" o de un índice guardado sin reconectar. Para esos, exportá el CSV.</div>` : ""}
@@ -1956,7 +1985,7 @@ if(typeof module !== "undefined") module.exports = FC;
           }catch(e){ errs.push("No se pudo escribir el registro en la carpeta: " + e.message); }
           const oid = s.root.name + "-" + tss;
           S.raices.set("ap-" + oid, s.root);
-          try{ await DB.put("raices", {id: "ap-" + oid, root: s.root}); await DB.put("apartados", {id: oid, at: ts.getTime(), rootName: s.root.name, acc: s.acc, items: log, deshecho: false}); }catch(e){}
+          try{ await DB.put("raices", {id: "ap-" + oid, root: s.root}); await DB.put("apartados", {id: oid, at: ts.getTime(), rootName: s.root.name, acc: s.acc, equipo: s.equipo, ubic: s.ubic, items: log, deshecho: false}); }catch(e){}
         }
       }
       d.querySelector("#apSt").innerHTML = `✅ ${num(okn)} archivo${okn === 1 ? "" : "s"} apartado${okn === 1 ? "" : "s"}.` + (errs.length ? `<div class="warn">${errs.slice(0, 8).map(esc).join("<br>")}${errs.length > 8 ? "<br>…" : ""}</div>` : "");
@@ -1968,7 +1997,7 @@ if(typeof module !== "undefined") module.exports = FC;
   }
   async function verApartados(){
     let A = []; try{ A = (await DB.all("apartados")).sort((a, b) => b.at - a.at); }catch(e){}
-    const d = dlg(`<h3>↩ Apartados</h3>${A.length ? A.map(o => `<div class="src"><div class="t"><b>${esc(o.rootName)}</b> · ${num(o.items.length)} archivos · ${fmtSize(o.items.reduce((a, x) => a + (x.size || 0), 0))}
+    const d = dlg(`<h3>↩ Apartados</h3>${A.length ? A.map(o => `<div class="src"><div class="t"><b>${eqDe(o)[0]} ${esc(o.acc || "")}</b> · carpeta «${esc(o.rootName)}»${o.ubic ? ` · en ${esc(o.ubic)}` : ""} · ${num(o.items.length)} archivos · ${fmtSize(o.items.reduce((a, x) => a + (x.size || 0), 0))}
       <div class="xs mut">${new Date(o.at).toLocaleString("es-AR")} · ${o.deshecho ? "devueltos a su lugar" : "en _para_borrar"}</div></div>
       ${o.deshecho ? "" : `<button class="btn xs" data-undo="${esc(o.id)}" type="button">↩ Deshacer</button>`}</div>`).join("") : '<p class="mut">No hay archivos apartados.</p>'}
       <div class="status" id="unSt"></div><div class="acts"><button class="btn pri" data-x type="button">Cerrar</button></div>`);
