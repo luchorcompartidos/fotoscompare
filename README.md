@@ -6,6 +6,10 @@ Compara las fotos y videos de un **dispositivo** (PC con Windows o celular Andro
 
 Todo se procesa en el navegador: no se sube nada a ningún servidor.
 
+## Instalar la app (v0.2.4)
+
+Menú ⋯ → **📲 Instalar la app** (o el ícono de instalar de Chrome/Edge; en el celular, Chrome ⋮ → *Agregar a la pantalla principal*). Queda con su ícono y abre en su propia ventana. Es la misma web: se actualiza sola con cada versión, conserva lo guardado y abre sin conexión (para comparar contra Google hace falta internet).
+
 ## Fuentes de la nube
 
 Se pueden sumar varias cuentas y combinar las dos formas:

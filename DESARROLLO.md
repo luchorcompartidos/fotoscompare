@@ -9,9 +9,9 @@
 | App | FotosCompare |
 | Repo | luchorcompartidos/fotoscompare |
 | URL publicada | https://luchorcompartidos.github.io/fotoscompare/ |
-| Tipo | Web HTML (un solo `index.html`, sin dependencias) |
+| Tipo | Web HTML instalable (PWA: `index.html` + `sw.js` + `manifest.webmanifest` + `iconos/`, sin dependencias) |
 | Estado | Prototipo |
-| Última versión (Release) | v0.2.3 — 2026-12-16 |
+| Última versión (Release) | v0.2.4 — 2026-12-16 |
 | Se conecta con | Google Fotos (Picker), Google Drive (`drive.file`), Takeout, otra carpeta o índice `.json` de otro equipo |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; de GUIA-TECNICA.md, solo la sección del tema |
@@ -21,7 +21,7 @@
 - Objetivo: completar y probar la lectura de los .zip de Takeout directamente desde Drive.
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Prueba del usuario de v0.2.0 a v0.2.3 — listo cuando: (a) con la app abierta, al salir una Release nueva aparece el aviso, y al abrirla después carga sola la última; (b) con fotos del Picker contra una carpeta de la PC, "✋ Confirmar a mano" (de a una y en bloque) deja marcarlas y apartarlas, y "Deshacer" las devuelve; (c) al elegir PC o Celular y escribir la ubicación, cada sección (resultados, Por carpeta, confirmar a mano, apartar, CSV) muestra de qué equipo y carpeta es cada archivo; (d) v0.2.3: carpeta contra carpeta en la PC (una de respaldo en 🗂️) aparta solo del lado «Dispositivo», con carpetas superpuestas queda bloqueado, y un índice exportado con 📤 desde el celular o la PC se importa en el otro equipo y compara bien.
+1. Prueba del usuario de v0.2.0 a v0.2.4 — listo cuando: (a) con la app abierta, al salir una Release nueva aparece el aviso, y al abrirla después carga sola la última; (b) con fotos del Picker contra una carpeta de la PC, "✋ Confirmar a mano" (de a una y en bloque) deja marcarlas y apartarlas, y "Deshacer" las devuelve; (c) al elegir PC o Celular y escribir la ubicación, cada sección (resultados, Por carpeta, confirmar a mano, apartar, CSV) muestra de qué equipo y carpeta es cada archivo; (d) v0.2.3: carpeta contra carpeta en la PC (una de respaldo en 🗂️) aparta solo del lado «Dispositivo», con carpetas superpuestas queda bloqueado, y un índice exportado con 📤 desde el celular o la PC se importa en el otro equipo y compara bien; (e) v0.2.4: menú ⋯ → 📲 Instalar la app la instala en la PC y en el celular, abre en su ventana, sin conexión abre igual, y al salir una Release nueva la instalada se actualiza.
 2. Takeout desde Drive, Parte 2 — listo cuando: todo lo de abajo está hecho y probado:
    - Prueba completa en Chrome headless con `google.picker` y Drive simulados (`page.route`), como la del Picker de Fotos.
    - Renovar el token de Drive (dura 1 hora) sin volver a elegir los .zip (`getDriveToken` con `prompt: ""` desde un clic), y probarlo.
@@ -48,12 +48,13 @@
 - **Fotos del Picker (sin tamaño): confirmación a mano** (v0.2.1, pedido del usuario). Única excepción a "solo copias exactas": el usuario las ve lado a lado y las confirma, de a una o en bloque (hasta 300, con exclusión por pareja y dos casillas). Nunca entran en "Marcar los visibles"; al apartar se pide una casilla extra y el registro CSV anota `Confirmación = manual`. Carpetas protegidas y cuentas no elegidas siguen bloqueando.
 - **De dónde es cada archivo** (v0.2.2, pedido del usuario): cada fuente del dispositivo tiene equipo (PC o Celular), carpeta elegida y una ubicación opcional que escribe el usuario; todas las secciones que muestran archivos del dispositivo indican equipo y carpeta completa.
 - **Respaldo en otra carpeta o en otro equipo** (v0.2.3, pedido del usuario): el lado respaldo acepta, además de Google, una carpeta de este equipo o un índice `.json` exportado desde otro equipo. El respaldo nunca se toca: solo se aparta del lado «Dispositivo», con las mismas reglas de copia exacta. Lo que es el mismo archivo en los dos lados (carpetas superpuestas) queda bloqueado.
+- **Web instalable (PWA)** (v0.2.4, pedido del usuario): `sw.js` de `plantilla/sw.js` del repo home (caché `fotoscompare-`, registrado como `sw.js?v=<app-version>`, todo lo propio primero de la red; Google y GitHub fuera del service worker). Menú ⋯ → «📲 Instalar la app» (usa el aviso del navegador si lo da; si no, explica cómo). Se prueba con `pruebas/prueba-pwa.py`.
 - **No le interesa "Recuperar lo que falta"**: el objetivo es liberar espacio físico con control.
 - **Takeout desde Drive con permiso acotado** (`drive.file` + selector de Google): la app solo ve los .zip que el usuario elige. No usar el permiso de todo Drive.
 - **Releases:** por defecto Patch, salvo que el usuario indique otro tipo para el chat (v0.2.0 salió Minor por pedido suyo). Se le puede sugerir Minor o Major, pero sin aplicarlo sin su respuesta.
 
 ## 5. Datos técnicos de esta app
-- Archivos principales: `index.html` (es la fuente de verdad: estilos + interfaz, `<script>` del núcleo `FC`, `<script>` de la app y el bloque de versión). Detalle en `DESARROLLO-TECNICO.md`.
+- Archivos principales: `index.html` (es la fuente de verdad: estilos + interfaz, `<script>` del núcleo `FC`, `<script>` de la app, el bloque de versión y el registro del service worker); `sw.js` (no se toca en cada versión), `manifest.webmanifest`, `iconos/`. Detalle en `DESARROLLO-TECNICO.md`.
 - Cómo se publica: push a main → GitHub Pages; `release.yml` crea la Release.
 - Cómo se prueba: Chrome headless (Playwright) servido con `python3 -m http.server` (OPFS e IndexedDB no andan en `file://`); ver «Cómo se construye y se prueba» en `DESARROLLO-TECNICO.md`.
 - **Antes de cada push con Release:** poner en `<meta name="app-version">` el número que va a salir (el flujo no lo cambia; si queda viejo, la app muestra siempre el aviso de versión nueva y no se puede recargar a la última).

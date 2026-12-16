@@ -2,6 +2,7 @@
 
 > Lo más nuevo arriba. El detalle de cada versión está también en las Releases de GitHub.
 
+- **v0.2.4** (2026-12-16): web instalable (PWA): `manifest.webmanifest`, íconos (con versión `maskable`), `sw.js` de la plantilla del repo home (abre sin conexión y se actualiza con cada Release), menú ⋯ → «📲 Instalar la app» y ayuda; prueba `pruebas/prueba-pwa.py`.
 - **v0.2.3** (2026-12-16): número de versión del HTML corregido a v0.2.3 (había quedado en v0.2.1 y el aviso de versión nueva no se iba); respaldo en otra carpeta del mismo equipo o en otro equipo (📤 exportar índice `.json` con huellas opcionales, 📥 importarlo); bloqueo de carpetas superpuestas; textos «la nube» / «el respaldo» según el caso; arreglado el botón «Elegir archivos» del dispositivo, que no hacía nada.
 - **v0.2.2** (2026-12-16): dispositivo: equipo (PC o Celular) y ubicación opcional; se muestra el equipo, la carpeta elegida y la carpeta completa de cada archivo en fuentes, "Se compara", resultados, Por carpeta, confirmar a mano, apartar, Apartados, historial y CSV (columna "Carpeta").
 - **v0.2.1** (2026-12-16): fotos del Picker: "✋ Confirmar a mano" de a una o en bloque (hasta 300, con exclusión), estados "Para confirmar a mano" y "Confirmada a mano", casilla extra al apartar y columna `Confirmación` en el registro.
