@@ -1,6 +1,6 @@
 # FotosCompare 🖼️
 
-Compara las fotos y videos de **Google Fotos** (la nube) con los de un **dispositivo** (PC con Windows o celular Android) y muestra qué está solo en la nube, qué está solo en el dispositivo, qué está en los dos y qué hay que revisar.
+Compara las fotos y videos de un **dispositivo** (PC con Windows o celular Android) contra un **respaldo**: **Google Fotos** (la nube), otra carpeta del mismo equipo o el índice de otro equipo. Muestra qué está solo en la nube, qué está solo en el dispositivo, qué está en los dos y qué hay que revisar.
 
 **App:** https://luchorcompartidos.github.io/fotoscompare/
 
@@ -25,6 +25,18 @@ Usa el ID de cliente web del proyecto de Google Cloud de `multigdrive`. Se puede
 1. **APIs y servicios → Biblioteca:** habilitar **Google Photos Picker API**.
 2. **Credenciales → cliente web → Orígenes de JavaScript autorizados:** agregar `https://luchorcompartidos.github.io`.
 3. **Pantalla de consentimiento / Acceso a los datos:** agregar el permiso `https://www.googleapis.com/auth/photospicker.mediaitems.readonly`. En modo prueba, la cuenta tiene que estar en **Usuarios de prueba**.
+
+## Respaldo en otra carpeta o en otro equipo (v0.2.3)
+
+En la tarjeta del respaldo, **🗂️ Otra carpeta o el índice de otro equipo**:
+- **Otra carpeta del mismo equipo** (un disco externo, una copia): "Elegir carpeta" o "Elegir archivos", con equipo, nombre y ubicación opcional.
+- **Otro equipo:** en el equipo A se agrega la carpeta del lado «Dispositivo» y con **📤** se exporta su índice (`.json` con nombre, tamaño, fechas y carpeta de cada archivo, sin las fotos). Opcionalmente con huellas byte a byte (SHA-256) y huellas visuales. En el equipo B se abre con **📥 Importar índice de otro equipo**.
+
+Reglas:
+- El respaldo **nunca se toca**: solo se aparta del lado «Dispositivo» y solo lo que tiene una copia exacta en el respaldo (mismas reglas de siempre).
+- Si las carpetas se superponen (una dentro de la otra, o la misma), los archivos que son el mismo en los dos lados quedan **bloqueados**, y al apartar se controla que nada de lo que se mueve sea el respaldo de otro archivo marcado.
+- Con un índice sin huellas, las coincidencias no exactas no se pueden verificar; con huellas, sí.
+- Un índice de más de 14 días muestra un aviso.
 
 ## Fuentes del dispositivo
 

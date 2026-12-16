@@ -130,11 +130,11 @@
   <button data-m="limpiar" type="button">🧹 Empezar de nuevo</button>
 </div>
 <main>
-  <p class="mut sm" style="margin:0 0 12px">Compará las fotos y videos de <b>Google Fotos</b> con los de tu <b>PC o celular</b>. Todo se procesa en este navegador: no se sube nada a ningún servidor.</p>
+  <p class="mut sm" style="margin:0 0 12px">Compará las fotos y videos de tu <b>PC o celular</b> contra un respaldo: <b>Google Fotos</b>, otra carpeta del mismo equipo o el índice de otro equipo. Todo se procesa en este navegador: no se sube nada a ningún servidor.</p>
   <div class="grid2">
     <section class="card">
-      <h2>☁️ Nube (Google Fotos)</h2>
-      <div class="sm mut">Podés sumar varias cuentas y combinar las dos formas.</div>
+      <h2>☁️ Respaldo (Google Fotos u otra carpeta)</h2>
+      <div class="sm mut">Contra qué se compara. Podés sumar varias cuentas o carpetas y combinarlas. El respaldo <b>nunca se toca</b>.</div>
       <div class="sub">
         <h3>📦 Takeout: la biblioteca completa</h3>
         <div class="sm mut">Elegí <b>todas las partes</b> del export juntas (los .zip), o la carpeta ya descomprimida. Si Takeout las dejó en tu Drive, elegilas desde ahí: no hace falta descargarlas.</div>
@@ -162,11 +162,33 @@
         <div class="prog hide" id="pkProg"><i></i></div>
         <div class="status" id="pkSt"></div>
       </div>
+      <div class="sub">
+        <h3>🗂️ Otra carpeta o el índice de otro equipo</h3>
+        <div class="sm mut">Una carpeta de este equipo (un disco externo, una copia) o el índice exportado desde otro equipo. Solo se pueden apartar archivos del lado «Dispositivo» que tengan acá una copia exacta.</div>
+        <div class="row" style="margin-top:8px">
+          <select id="rsEq" title="Qué equipo es"><option value="pc">🖥️ PC</option><option value="cel">📱 Celular</option></select>
+          <input type="text" id="rsAcc" placeholder="Nombre (ej. Disco externo)" style="flex:1;min-width:160px">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input type="text" id="rsUbic" placeholder="Ubicación en el equipo (opcional, ej. E:\Respaldo)" style="flex:1;min-width:200px">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="rsDirBtn" type="button">📁 Elegir carpeta</button>
+          <button class="btn" id="rsFilesBtn" type="button">🖼️ Elegir archivos</button>
+          <button class="btn" id="rsImpBtn" type="button">📥 Importar índice de otro equipo</button>
+          <input type="file" id="rsDir" webkitdirectory directory multiple class="hide">
+          <input type="file" id="rsFiles" accept="image/*,video/*" multiple class="hide">
+          <input type="file" id="rsImp" accept=".json,application/json" class="hide">
+        </div>
+        <div class="xs mut" style="margin-top:6px">Entre equipos: en el otro equipo agregá la carpeta del lado «Dispositivo», tocá <b>📤</b> para exportar su índice (un archivo .json) y abrilo acá con «Importar índice».</div>
+        <div class="prog hide" id="rsProg"><i></i></div>
+        <div class="status" id="rsSt"></div>
+      </div>
       <div id="cloudList"></div>
     </section>
     <section class="card">
-      <h2>💻 Dispositivo (PC o celular)</h2>
-      <div class="sm mut">Carpetas de fotos y videos de la PC, o una copia de las del celular.</div>
+      <h2>💻 Dispositivo: lo que querés revisar (PC o celular)</h2>
+      <div class="sm mut">Carpetas de fotos y videos de la PC, o una copia de las del celular. Es el único lado que se puede apartar. Con <b>📤</b> exportás su índice para compararlo en otro equipo.</div>
       <div class="sub">
         <div class="row">
           <select id="locEq" title="Qué equipo es"><option value="pc">🖥️ PC</option><option value="cel">📱 Celular</option></select>
@@ -197,7 +219,7 @@
   <section class="card">
     <div class="row">
       <button class="btn pri" id="cmpBtn" type="button" disabled>▶ Comparar</button>
-      <span class="sm mut" id="cmpInfo">Agregá al menos una fuente de la nube y una del dispositivo.</span>
+      <span class="sm mut" id="cmpInfo">Agregá al menos un respaldo y una fuente del dispositivo.</span>
     </div>
     <div class="opts">
       <label class="chk">Tolerancia de hora
@@ -954,16 +976,46 @@ if(typeof module !== "undefined") module.exports = FC;
     return dir || "(sin carpeta: archivos elegidos sueltos)";
   }
 
+  // ---------- Respaldo: Google (Takeout, Picker) u otra carpeta (local) o índice de otro equipo (indice) ----------
+  const esGoogle = s => s.kind === "takeout" || s.kind === "picker";
+  const icoS = s => s.kind === "takeout" ? "📦" : s.kind === "picker" ? "🔑" : eqDe(s)[0];
+  const lblS = s => (esGoogle(s) ? "☁️ " : eqDe(s)[0] + " ") + s.acc;
+  const kindTxt = s => s.kind === "takeout" ? "Takeout" : s.kind === "picker" ? "Fotos elegidas en Google Fotos" : (s.kind === "indice" ? "Índice de otro equipo · " : "") + eqDe(s)[1] + " · " + raizTxt(s);
+  // Palabras del lado respaldo: "la nube" si todo es de Google; si no, "el respaldo"
+  const W = () => (S.cloud.length && S.cloud.every(esGoogle)) ? {n: "la nube", N: "Nube", ic: "☁️"} : {n: "el respaldo", N: "Respaldo", ic: "🗂️"};
+  // Identificador de este navegador (para saber si un índice importado es de este mismo equipo)
+  const DEV_ID = (() => { try{ let v = localStorage.getItem("fotoscompare_dev"); if(!v){ v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("fotoscompare_dev", v); } return v; }catch(e){ return "?"; } })();
+  // ¿l (dispositivo) y c (respaldo) son el mismo archivo físico? (carpetas superpuestas). Sin acceso a los handles, se decide por nombre, tamaño y fecha de modificación
+  function mismoSync(l, c){
+    if(l === c) return true;
+    const s = c._dev; if(!s || (s.kind === "indice" && !s.mismoEquipo)) return false;
+    return l.name === c.name && l.size === c.size && l.mtime === c.mtime;
+  }
+  async function mismoArchivo(l, c){
+    if(l === c) return true;
+    if(!c._dev) return false;
+    if(l.fh && c.fh && typeof l.fh.isSameEntry === "function"){ try{ return await l.fh.isSameEntry(c.fh); }catch(e){} }
+    return mismoSync(l, c);
+  }
+  async function marcarMismos(R){
+    const rs = R.rows.rev.filter(r => r.c._dev && r.l.fh && r.c.fh && typeof r.l.fh.isSameEntry === "function");
+    if(!rs.length) return;
+    let cambio = false;
+    for(const r of rs){ const v = await mismoArchivo(r.l, r.c); if(r.mismo !== v){ r.mismo = v; cambio = true; } }
+    if(cambio && S.res === R) refrescarRev();
+  }
+
   // ---------- Fuentes: listado ----------
   function renderSources(){
-    const row = (s, side) => `<div class="src"><div class="t"><b>${s.kind === "takeout" ? "📦" : s.kind === "picker" ? "🔑" : eqDe(s)[0]} ${esc(s.acc)}</b>
-      <div class="xs mut">${s.kind === "takeout" ? "Takeout" : s.kind === "picker" ? "Fotos elegidas en Google Fotos" : esc(eqDe(s)[1] + " · " + raizTxt(s))} · ${num(s.items.length)} archivo${s.items.length === 1 ? "" : "s"}${s.note ? " · " + esc(s.note) : ""}</div></div>
+    const row = (s, side) => `<div class="src"><div class="t"><b>${icoS(s)} ${esc(s.acc)}</b>
+      <div class="xs mut">${esc(kindTxt(s))} · ${num(s.items.length)} archivo${s.items.length === 1 ? "" : "s"}${s.note ? " · " + esc(s.note) : ""}</div></div>
+      ${s.kind === "local" ? `<button class="btn xs" data-exp="${side}:${s.id}" type="button" title="Exportar el índice para compararlo en otro equipo">📤</button>` : ""}
       <button class="btn xs" data-del="${side}:${s.id}" type="button" title="Quitar">✕</button></div>`;
     $("#cloudList").innerHTML = S.cloud.map(s => row(s, "c")).join("");
     $("#localList").innerHTML = S.local.map(s => row(s, "l")).join("");
     const ok = S.cloud.length && S.local.length;
     $("#cmpBtn").disabled = !ok;
-    $("#cmpInfo").textContent = ok ? `${num(S.cloud.reduce((a, s) => a + s.items.length, 0))} en la nube · ${num(S.local.reduce((a, s) => a + s.items.length, 0))} en ${S.local.map(s => s.acc + " (" + (s.carpeta ? "«" + s.carpeta + "»" : "archivos sueltos") + ")").join(", ")}` : "Agregá al menos una fuente de la nube y una del dispositivo.";
+    $("#cmpInfo").textContent = ok ? `${num(S.cloud.reduce((a, s) => a + s.items.length, 0))} en ${W().n} · ${num(S.local.reduce((a, s) => a + s.items.length, 0))} en ${S.local.map(s => s.acc + " (" + (s.carpeta ? "«" + s.carpeta + "»" : "archivos sueltos") + ")").join(", ")}` : "Agregá al menos un respaldo y una fuente del dispositivo.";
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-del]"); if(!b) return;
@@ -1191,25 +1243,32 @@ if(typeof module !== "undefined") module.exports = FC;
   // ---------- Dispositivo ----------
   const FSA = typeof window.showDirectoryPicker === "function";
   if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) $("#locEq").value = "cel";
-  $("#locDirBtn").onclick = async () => {
-    if(!FSA) return $("#locDir").click();
+  // side: "l" (dispositivo, se puede apartar) o "c" (respaldo, nunca se toca)
+  const UI = side => side === "c" ? {st: "#rsSt", prog: "#rsProg", acc: "#rsAcc", eq: "#rsEq", ubic: "#rsUbic"} : {st: "#locSt", prog: "#locProg", acc: "#locAcc", eq: "#locEq", ubic: "#locUbic"};
+  if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) $("#rsEq").value = "cel";
+  async function elegirCarpeta(side){
+    const u = UI(side);
+    if(!FSA) return $(side === "c" ? "#rsDir" : "#locDir").click();
     let root;
-    try{ root = await window.showDirectoryPicker({id: "fotoscompare", mode: "read"}); }
-    catch(e){ if(e.name !== "AbortError") st("#locSt", "⚠️ " + esc(e.message), true); return; }
+    try{ root = await window.showDirectoryPicker({id: side === "c" ? "fotoscompare-resp" : "fotoscompare", mode: "read"}); }
+    catch(e){ if(e.name !== "AbortError") st(u.st, "⚠️ " + esc(e.message), true); return; }
     try{
-      st("#locSt", "Buscando fotos y videos en la carpeta…");
-      const list = await recorrer(root);
-      await addLocal(list, {root, total: list.total});
-    }catch(err){ prog("#locProg"); st("#locSt", "⚠️ " + esc(err.message), true); }
-  };
+      st(u.st, "Buscando fotos y videos en la carpeta…");
+      const list = await recorrer(root, u.st);
+      await addLocal(list, {root, total: list.total, side});
+    }catch(err){ prog(u.prog); st(u.st, "⚠️ " + esc(err.message), true); }
+  }
+  $("#locDirBtn").onclick = () => elegirCarpeta("l");
+  $("#rsDirBtn").onclick = () => elegirCarpeta("c");
+  $("#rsFilesBtn").onclick = () => $("#rsFiles").click();
   // Recorre una carpeta (File System Access) y devuelve [{fh, rel}]; no entra en _para_borrar
-  async function recorrer(root){
+  async function recorrer(root, stId){
     const out = []; let total = 0;
     async function walk(dir, pre){
       for await (const [name, h] of dir.entries()){
         if(h.kind === "directory"){ if(name === "_para_borrar" || name.startsWith(".")) continue; await walk(h, pre + name + "/"); }
         else { total++; if(FC.kindOf(name)) out.push({fh: h, rel: pre + name}); }
-        if(total % 500 === 0) st("#locSt", `Buscando fotos y videos en la carpeta… (${num(total)} archivos vistos)`);
+        if(total % 500 === 0) st(stId || "#locSt", `Buscando fotos y videos en la carpeta… (${num(total)} archivos vistos)`);
       }
     }
     await walk(root, "");
@@ -1218,14 +1277,70 @@ if(typeof module !== "undefined") module.exports = FC;
   }
   $("#locDir").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; addLocal(fs.filter(f => FC.kindOf(f.name)).map(f => ({file: f, rel: f.webkitRelativePath || f.name})), {total: fs.length}); };
   $("#locFiles").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; addLocal(fs.filter(f => FC.kindOf(f.name)).map(f => ({file: f, rel: f.name})), {total: fs.length}); };
+  $("#rsDir").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; addLocal(fs.filter(f => FC.kindOf(f.name)).map(f => ({file: f, rel: f.webkitRelativePath || f.name})), {total: fs.length, side: "c"}); };
+  $("#rsFiles").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; addLocal(fs.filter(f => FC.kindOf(f.name)).map(f => ({file: f, rel: f.name})), {total: fs.length, side: "c"}); };
+  $("#locFilesBtn").onclick = () => $("#locFiles").click();
+
+  // ---------- Índice para comparar entre equipos: exportar e importar ----------
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-exp]"); if(!b) return;
+    const [side, id] = b.dataset.exp.split(":");
+    const s = (side === "c" ? S.cloud : S.local).find(x => String(x.id) === id); if(s) exportarIndice(s);
+  });
+  function exportarIndice(s){
+    const its = s.items.filter(x => !x.apartado), conBlob = its.filter(x => x.blob).length;
+    const d = dlg(`<h3>📤 Exportar el índice</h3>
+      <p>${eqDe(s)[0]} <b>${esc(s.acc)}</b> · ${esc(raizTxt(s))} · ${num(its.length)} archivos.</p>
+      <p class="sm">Se baja un archivo <code>.json</code> con el nombre, tamaño, fechas y carpeta de cada foto y video (no las fotos). En el otro equipo, abrilo con <b>🗂️ → 📥 Importar índice de otro equipo</b> para usarlo como respaldo.</p>
+      ${conBlob ? `<label class="chk"><input type="checkbox" id="exSha"> Incluir huellas byte a byte (SHA-256): permite verificar copias exactas en el otro equipo. Lee todos los archivos (más lento)</label>
+      <label class="chk"><input type="checkbox" id="exVis"> Incluir huellas visuales (para la comparación visual)</label>` : '<div class="warn">Es un índice guardado sin reconectar: se exporta sin huellas.</div>'}
+      <div class="prog hide" id="exProg"><i></i></div><div class="status" id="exSt"></div>
+      <div class="acts"><button class="btn" data-x type="button">Cancelar</button><button class="btn pri" id="exOk" type="button">Exportar</button></div>`);
+    d.querySelector("#exOk").onclick = async () => {
+      const bt = d.querySelector("#exOk"); bt.disabled = true;
+      const wSha = d.querySelector("#exSha") && d.querySelector("#exSha").checked, wVis = d.querySelector("#exVis") && d.querySelector("#exVis").checked;
+      const P = d.querySelector("#exProg"), paso = (a, b, t) => { P.classList.remove("hide"); P.firstChild.style.width = Math.round(a * 100 / (b || 1)) + "%"; d.querySelector("#exSt").textContent = t; };
+      try{
+        if(wVis){ const L = its.filter(x => x._vh === undefined && visable(x)); let k = 0; await pool(L, 4, async x => { await hashOne(x); }, (a, b) => paso(a, b, `Huellas visuales: ${num(a)} de ${num(b)}…`)); k = L.length; if(k) actualizarGuardadas(); }
+        if(wSha){ const L = its.filter(x => !x.sha && x.blob && x.size <= 1024 * 1048576); await pool(L, 2, async x => { try{ x.sha = await sha(x.blob); }catch(e){} }, (a, b) => paso(a, b, `Huellas byte a byte: ${num(a)} de ${num(b)}…`)); }
+        const items = its.map(x => { const o = limpio(x); if(o.meta) o.meta = {orient: o.meta.orient || 1, w: o.meta.w || 0, h: o.meta.h || 0}; if(!wSha) delete o.sha; return o; });
+        const j = {app: "FotosCompare", tipo: "indice", v: 1, version: document.querySelector('meta[name="app-version"]') ? document.querySelector('meta[name="app-version"]').content : "", devId: DEV_ID, fecha: Date.now(), acc: s.acc, equipo: s.equipo, carpeta: s.carpeta, ubic: s.ubic, items};
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(j)], {type: "application/json"}));
+        a.download = `fotoscompare-indice-${(s.acc || "equipo").replace(/[^\p{L}\p{N} ._-]+/gu, "").trim().replace(/\s+/g, "-") || "equipo"}-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        const nS = items.filter(x => x.sha).length;
+        d.querySelector("#exSt").innerHTML = `✅ Índice exportado: ${num(items.length)} archivos${nS ? `, ${num(nS)} con huella byte a byte` : ""}. Llevalo al otro equipo (por Drive, mail, cable…).`;
+        P.classList.add("hide");
+        d.querySelector(".acts").innerHTML = '<button class="btn pri" data-x type="button">Cerrar</button>'; d.querySelector("[data-x]").onclick = () => d.close();
+      }catch(err){ bt.disabled = false; d.querySelector("#exSt").textContent = "⚠️ " + err.message; }
+    };
+  }
+  $("#rsImpBtn").onclick = () => $("#rsImp").click();
+  $("#rsImp").onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+    try{
+      let j; try{ j = JSON.parse(await f.text()); }catch(err){ throw new Error("el archivo no es un índice de FotosCompare (no se pudo leer)"); }
+      if(!j || j.app !== "FotosCompare" || j.tipo !== "indice" || !Array.isArray(j.items)) throw new Error("el archivo no es un índice exportado desde FotosCompare");
+      const acc = $("#rsAcc").value.trim() || j.acc || "Otro equipo";
+      const items = j.items.filter(x => x && x.name).map(x => Object.assign({}, x, {src: "local", acc, blob: null, fh: null}));
+      const src = {id: S.nid++, kind: "indice", lado: "c", acc, items, fecha: j.fecha || 0, equipo: j.equipo, carpeta: j.carpeta || "", ubic: j.ubic || "", devId: j.devId, mismoEquipo: j.devId === DEV_ID,
+        note: `exportado el ${new Date(j.fecha || 0).toLocaleDateString("es-AR")}` + (items.some(x => x.sha) ? ` · ${num(items.filter(x => x.sha).length)} con huella` : " · sin huellas")};
+      ligar(src); S.cloud.push(src); guardarFuente(src);
+      st("#rsSt", `✅ Índice de <b>${esc(acc)}</b> (${esc(eqDe(src)[1] + " · " + raizTxt(src))}): ${num(items.length)} fotos y videos.` + (src.mismoEquipo ? " ⚠️ Se exportó desde este mismo navegador." : ""));
+      $("#rsAcc").value = "";
+      renderSources();
+    }catch(err){ st("#rsSt", "⚠️ " + esc(err.message), true); }
+  };
   // list: [{file?|fh?, rel}]; opt: {root, total, acc, cache: Map(rel → item guardado), sid}
   async function addLocal(list, opt){
-    if(!list.length){ st("#locSt", opt.total ? "⚠️ No hay fotos ni videos entre los archivos elegidos." : "", !!opt.total); return; }
-    const acc = opt.acc || $("#locAcc").value.trim() || nextAcc("l");
+    const side = opt.side === "c" ? "c" : "l", u = UI(side);
+    if(!list.length){ st(u.st, opt.total ? "⚠️ No hay fotos ni videos entre los archivos elegidos." : "", !!opt.total); return; }
+    const acc = opt.acc || $(u.acc).value.trim() || (side === "c" ? "Respaldo " + (S.cloud.filter(x => !esGoogle(x)).length + 1) : nextAcc("l"));
     const rootName = opt.root ? opt.root.name : "";
-    const equipo = opt.equipo || $("#locEq").value, ubic = opt.ubic !== undefined ? opt.ubic : $("#locUbic").value.trim();
+    const equipo = opt.equipo || $(u.eq).value, ubic = opt.ubic !== undefined ? opt.ubic : $(u.ubic).value.trim();
     const carpeta = rootName || (list[0].rel.includes("/") ? list[0].rel.split("/")[0] : "");
-    st("#locSt", `Leyendo ${num(list.length)} archivos…`); prog("#locProg", 0, list.length);
+    st(u.st, `Leyendo ${num(list.length)} archivos…`); prog(u.prog, 0, list.length);
     const items = new Array(list.length); let reus = 0;
     await pool(list, 6, async (x, i) => {
       const f = x.file || await x.fh.getFile();
@@ -1235,15 +1350,17 @@ if(typeof module !== "undefined") module.exports = FC;
       const m = await FC.localMeta(f, f.name);
       const date = m.date || FC.dateFromName(f.name) || (f.lastModified ? {t: f.lastModified, prec: "seg", kind: "archivo"} : null);
       items[i] = {src: "local", acc, name: f.name, file: f.name, path, rel: x.rel, size: f.size, mtime: f.lastModified, kind: FC.kindOf(f.name), date, w: m.w || 0, h: m.h || 0, blob: f, fh: x.fh || null, meta: {thumb: m.thumb || null, orient: m.orient || 1, w: m.w || 0, h: m.h || 0}};
-    }, (a, b) => { prog("#locProg", a, b); st("#locSt", `Leyendo ${num(a)} de ${num(b)} archivos…`); });
-    prog("#locProg");
+    }, (a, b) => { prog(u.prog, a, b); st(u.st, `Leyendo ${num(a)} de ${num(b)} archivos…`); });
+    prog(u.prog);
     const ign = (opt.total || list.length) - list.length;
-    const src = {id: S.nid++, kind: "local", acc, items, root: opt.root || null, sid: opt.sid, fecha: Date.now(), equipo, carpeta, ubic,
-      note: (opt.root ? "carpeta conectada" : "solo lectura") + (ign > 0 ? ` · ${num(ign)} archivos que no son fotos ni videos ignorados` : "")};
-    ligar(src); S.local.push(src); guardarFuente(src);
+    const src = {id: S.nid++, kind: "local", lado: side, acc, items, root: opt.root || null, sid: opt.sid, fecha: Date.now(), equipo, carpeta, ubic,
+      note: (side === "c" ? "respaldo (no se toca)" : opt.root ? "carpeta conectada" : "solo lectura") + (ign > 0 ? ` · ${num(ign)} archivos que no son fotos ni videos ignorados` : "")};
+    ligar(src); (side === "c" ? S.cloud : S.local).push(src); guardarFuente(src);
+    const otro = (side === "c" ? S.local : S.cloud).find(x => x.kind === "local" && x.equipo === equipo && x.root && opt.root && x.root.name === opt.root.name);
+    if(otro) toast("Ojo: elegiste una carpeta con el mismo nombre en los dos lados. Si es la misma, ningún archivo se va a poder apartar.");
     const debil = items.filter(x => !x.date || x.date.kind === "archivo").length;
-    st("#locSt", `✅ ${num(items.length)} fotos y videos de <b>${esc(acc)}</b> (${esc(raizTxt(src))}).` + (reus ? ` ${num(reus)} sin cambios desde la última vez.` : "") + (debil ? ` ${num(debil)} sin fecha de captura (se usa la del archivo, que es menos confiable).` : ""));
-    $("#locAcc").value = ""; $("#locUbic").value = "";
+    st(u.st, `✅ ${num(items.length)} fotos y videos de <b>${esc(acc)}</b> (${esc(raizTxt(src))}).` + (reus ? ` ${num(reus)} sin cambios desde la última vez.` : "") + (debil ? ` ${num(debil)} sin fecha de captura (se usa la del archivo, que es menos confiable).` : ""));
+    $(u.acc).value = ""; $(u.ubic).value = "";
     renderSources();
   }
 
@@ -1259,7 +1376,7 @@ if(typeof module !== "undefined") module.exports = FC;
     const tx = async (st, mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction(st, mode), s = t.objectStore(st); const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
     return {put: (st, v) => tx(st, "readwrite", s => s.put(v)), get: (st, k) => tx(st, "readonly", s => s.get(k)), all: st => tx(st, "readonly", s => s.getAll()), del: (st, k) => tx(st, "readwrite", s => s.delete(k)), clear: st => tx(st, "readwrite", s => s.clear())};
   })();
-  const KEEP = ["src", "acc", "name", "file", "path", "rel", "size", "mtime", "kind", "date", "w", "h", "albums", "url", "edited", "copias", "meta", "_vh"];
+  const KEEP = ["src", "acc", "name", "file", "path", "rel", "size", "mtime", "kind", "date", "w", "h", "albums", "url", "edited", "copias", "meta", "_vh", "sha"];
   const limpio = it => { const o = {}; for(const k of KEEP) if(it[k] !== undefined) o[k] = it[k]; return o; };
   async function guardarFuente(src){
     if(!cfg.guardar) return;
@@ -1267,7 +1384,7 @@ if(typeof module !== "undefined") module.exports = FC;
     // Los accesos a carpetas se guardan aparte y solo se leen al reconectar
     try{
       if(src.root){ await DB.put("raices", {id: src.sid, root: src.root}); S.raices.set(src.sid, src.root); }
-      await DB.put("fuentes", {sid: src.sid, kind: src.kind, acc: src.acc, note: (src.note || "").replace(/ · índice guardado$/, ""), fecha: src.fecha || 0, savedAt: Date.now(), conRaiz: !!(src.root || src.conRaiz), equipo: src.equipo, carpeta: src.carpeta, ubic: src.ubic, items: src.items.map(limpio)});
+      await DB.put("fuentes", {sid: src.sid, kind: src.kind, acc: src.acc, note: (src.note || "").replace(/ · índice guardado$/, ""), fecha: src.fecha || 0, savedAt: Date.now(), conRaiz: !!(src.root || src.conRaiz), equipo: src.equipo, carpeta: src.carpeta, ubic: src.ubic, lado: src.lado, devId: src.devId, mismoEquipo: src.mismoEquipo, items: src.items.map(limpio)});
       renderSaved();
     }
     catch(e){ toast("No se pudo guardar en este navegador: " + e.message); }
@@ -1280,8 +1397,8 @@ if(typeof module !== "undefined") module.exports = FC;
     $("#savedCard").classList.toggle("hide", !L.length);
     const usadas = new Set(S.cloud.concat(S.local).map(s => s.sid));
     L.sort((x, y) => y.savedAt - x.savedAt);
-    $("#savedList").innerHTML = L.map(s => `<div class="src"><div class="t"><b>${s.kind === "takeout" ? "📦" : s.kind === "picker" ? "🔑" : eqDe(s)[0]} ${esc(s.acc)}</b>
-      <div class="xs mut">${s.kind === "takeout" ? "Takeout" : s.kind === "picker" ? "Fotos elegidas" : esc(eqDe(s)[1] + " · " + raizTxt(s))} · ${num(s.items.length)} archivos · guardada el ${new Date(s.savedAt).toLocaleString("es-AR", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"})}${s.kind === "takeout" && s.fecha ? " · Takeout del " + new Date(s.fecha).toLocaleDateString("es-AR") : ""}</div></div>
+    $("#savedList").innerHTML = L.map(s => `<div class="src"><div class="t"><b>${icoS(s)} ${esc(s.acc)}</b>
+      <div class="xs mut">${(s.lado === "c" && s.kind === "local") || s.kind === "indice" ? "🗂️ Respaldo · " : ""}${esc(kindTxt(s))} · ${num(s.items.length)} archivos · guardada el ${new Date(s.savedAt).toLocaleString("es-AR", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"})}${s.kind === "takeout" && s.fecha ? " · Takeout del " + new Date(s.fecha).toLocaleDateString("es-AR") : ""}</div></div>
       ${usadas.has(s.sid) ? '<span class="badge">en uso</span>' : `<button class="btn xs" data-use="${esc(s.sid)}" type="button">${s.conRaiz ? "Reconectar carpeta" : "Usar"}</button>`}
       <button class="btn xs" data-unsave="${esc(s.sid)}" type="button" title="Borrar de este navegador">🗑</button></div>`).join("");
   }
@@ -1300,17 +1417,18 @@ if(typeof module !== "undefined") module.exports = FC;
         let p = await rr.queryPermission({mode: "read"});
         if(p !== "granted") p = await rr.requestPermission({mode: "read"});
         if(p === "granted"){
-          st("#locSt", "Revisando la carpeta…");
-          const list = await recorrer(rr);
-          await addLocal(list, {root: rr, total: list.total, acc: s.acc, sid: s.sid, equipo: s.equipo, ubic: s.ubic || "", cache: new Map(s.items.map(x => [x.rel, x]))});
+          const sd = s.lado === "c" ? "c" : "l";
+          st(UI(sd).st, "Revisando la carpeta…");
+          const list = await recorrer(rr, UI(sd).st);
+          await addLocal(list, {root: rr, total: list.total, acc: s.acc, sid: s.sid, equipo: s.equipo, ubic: s.ubic || "", side: sd, cache: new Map(s.items.map(x => [x.rel, x]))});
           renderSaved(); return;
         }
       }catch(err){}
       toast("No se pudo reconectar la carpeta: se usa el índice guardado (sin miniaturas ni apartar).");
     }
-    const src = {id: S.nid++, kind: s.kind, acc: s.acc, items: s.items, sid: s.sid, fecha: s.fecha, conRaiz: !!s.conRaiz, guardada: true, equipo: s.equipo, carpeta: s.carpeta !== undefined ? s.carpeta : ((s.items[0] && s.items[0].path.includes("/")) ? s.items[0].path.split("/")[0] : ""), ubic: s.ubic || "", note: (s.note || "") + " · índice guardado"};
-    if(s.kind === "local") ligar(src);
-    (s.kind === "local" ? S.local : S.cloud).push(src);
+    const src = {id: S.nid++, kind: s.kind, acc: s.acc, items: s.items, sid: s.sid, fecha: s.fecha, conRaiz: !!s.conRaiz, guardada: true, equipo: s.equipo, carpeta: s.carpeta !== undefined ? s.carpeta : ((s.items[0] && s.items[0].path.includes("/")) ? s.items[0].path.split("/")[0] : ""), ubic: s.ubic || "", lado: s.lado, devId: s.devId, mismoEquipo: s.mismoEquipo, note: (s.note || "") + " · índice guardado"};
+    if(s.kind === "local" || s.kind === "indice") ligar(src);
+    (s.kind === "local" && s.lado !== "c" ? S.local : S.cloud).push(src);
     renderSources(); renderSaved();
   });
   $("#optSave").checked = cfg.guardar;
@@ -1320,16 +1438,16 @@ if(typeof module !== "undefined") module.exports = FC;
   async function guardarHistorial(R, extra){
     if(!cfg.guardar) return;
     const sum = (rows, f) => rows.reduce((a, r) => a + (f(r) || 0), 0);
-    const h = {at: Date.now(), extra: extra || "", fuentes: S.cloud.map(s => ({lado: "nube", acc: s.acc, kind: s.kind, n: s.items.length})).concat(S.local.map(s => ({lado: "local", acc: s.acc, kind: s.kind, n: s.items.length, equipo: s.equipo, carpeta: s.carpeta, ubic: s.ubic}))),
+    const h = {at: Date.now(), extra: extra || "", fuentes: S.cloud.map(s => ({lado: "nube", acc: s.acc, kind: s.kind, n: s.items.length, equipo: s.equipo, carpeta: esGoogle(s) ? undefined : s.carpeta, ubic: s.ubic})).concat(S.local.map(s => ({lado: "local", acc: s.acc, kind: s.kind, n: s.items.length, equipo: s.equipo, carpeta: s.carpeta, ubic: s.ubic}))),
       nube: R.cloud.length, local: R.local.length, soloNube: R.rows.nube.length, soloLocal: R.rows.local.length, ambos: R.rows.ambos.length, dudosos: R.rows.dudoso.length,
       dups: R.dups.length, libera: sum(R.dups, g => g.libera), seguro: sum(R.rows.rev.filter(r => r.est === "ok"), r => r.l.size), localBytes: sum(R.local, x => x.size)};
     try{ await DB.put("historial", h); }catch(e){}
   }
   async function verHistorial(){
     let H = []; try{ H = (await DB.all("historial")).sort((a, b) => b.at - a.at); }catch(e){}
-    const d = dlg(`<h3>🕘 Historial de comparaciones</h3>${H.length ? `<div style="max-height:60vh;overflow:auto"><table class="carp"><tr><th>Fecha</th><th>Fuentes</th><th class="n">Solo nube</th><th class="n">Solo disp.</th><th class="n">En ambos</th><th class="n">Copia exacta</th><th class="n">Duplicados</th></tr>
+    const d = dlg(`<h3>🕘 Historial de comparaciones</h3>${H.length ? `<div style="max-height:60vh;overflow:auto"><table class="carp"><tr><th>Fecha</th><th>Fuentes</th><th class="n">Solo respaldo</th><th class="n">Solo disp.</th><th class="n">En ambos</th><th class="n">Copia exacta</th><th class="n">Duplicados</th></tr>
       ${H.map(h => `<tr><td>${new Date(h.at).toLocaleString("es-AR", {day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit"})}${h.extra ? `<div class="xs mut">${esc(h.extra)}</div>` : ""}</td>
-        <td class="xs">${h.fuentes.map(f => (f.lado === "nube" ? "☁️ " + esc(f.acc) : esc(f.carpeta !== undefined ? devTxt(f) : "💻 " + f.acc)) + " (" + num(f.n) + ")").join("<br>")}</td>
+        <td class="xs">${h.fuentes.map(f => (f.lado === "nube" ? (f.carpeta !== undefined ? "🗂️ " + esc(devTxt(f)) : "☁️ " + esc(f.acc)) : esc(f.carpeta !== undefined ? devTxt(f) : "💻 " + f.acc)) + " (" + num(f.n) + ")").join("<br>")}</td>
         <td class="n">${num(h.soloNube)}</td><td class="n">${num(h.soloLocal)}</td><td class="n">${num(h.ambos)}</td><td class="n">${fmtSize(h.seguro)}</td><td class="n">${num(h.dups)}<div class="xs mut">${fmtSize(h.libera)}</div></td></tr>`).join("")}</table></div>` : '<p class="mut">Todavía no hay comparaciones guardadas.</p>'}
       <div class="acts">${H.length ? '<button class="btn" id="hClr" type="button">Borrar historial</button>' : ""}<button class="btn pri" data-x type="button">Cerrar</button></div>`);
     const c = d.querySelector("#hClr"); if(c) c.onclick = async () => { await DB.clear("historial"); verHistorial(); };
@@ -1356,9 +1474,10 @@ if(typeof module !== "undefined") module.exports = FC;
     R.rows.rev.forEach(r => r.est = estado(r));
     R.rows.carp = carpetas(R);
     S.res = R;
-    const srcs = [...new Set(S.cloud.map(s => "☁️ " + s.acc).concat(S.local.map(s => eqDe(s)[0] + " " + s.acc)))];
-    const kTxt = s => s.kind === "takeout" ? "Takeout" : "fotos elegidas";
-    $("#cmpQue").innerHTML = `<b>Se compara:</b> ${S.cloud.map(s => `☁️ ${esc(s.acc)} (${kTxt(s)})`).join(", ")} <b>contra</b> ${S.local.map(s => `${eqDe(s)[0]} <b>${esc(s.acc)}</b> — ${esc(raizTxt(s))}`).join("; ")}`;
+    marcarMismos(R);
+    const srcs = [...new Set(S.cloud.map(lblS).concat(S.local.map(lblS)))];
+    const kTxt = s => s.kind === "takeout" ? "Takeout" : s.kind === "picker" ? "fotos elegidas" : (s.kind === "indice" ? "índice de otro equipo · " : "") + raizTxt(s);
+    $("#cmpQue").innerHTML = `<b>Se compara:</b> ${S.cloud.map(s => `${esGoogle(s) ? "☁️" : eqDe(s)[0]} ${esc(s.acc)} (${esc(kTxt(s))})`).join(", ")} <b>contra</b> ${S.local.map(s => `${eqDe(s)[0]} <b>${esc(s.acc)}</b> — ${esc(raizTxt(s))}`).join("; ")}`;
     const prev = $("#fSrc").value;
     $("#fSrc").innerHTML = '<option value="">Todas las fuentes</option>' + srcs.map(s => `<option>${esc(s)}</option>`).join("");
     if(srcs.includes(prev)) $("#fSrc").value = prev;
@@ -1399,7 +1518,7 @@ if(typeof module !== "undefined") module.exports = FC;
   $("#visSens").onchange = () => { cfg.visThr = +$("#visSens").value; saveCfg(); if(S.vis.hashed){ calcVisPairs(); runCompare(); visResumen(); } };
   let visStop = false;
   $("#visStop").onclick = () => { visStop = true; };
-  const visable = it => it.kind === "foto" && (it.src === "picker" ? !!it.baseUrl : FC.canVis(it.file));
+  const visable = it => it.kind === "foto" && (it.src === "picker" ? !!it.baseUrl : !!(it.blob || it.ent) && FC.canVis(it.file));
   async function hashOne(it){
     try{
       if(it.src === "picker"){
@@ -1465,15 +1584,18 @@ if(typeof module !== "undefined") module.exports = FC;
   const TABS = [["nube", "☁️ Solo en la nube"], ["local", "💻 Solo en el dispositivo"], ["ambos", "✅ En ambos"], ["dudoso", "❓ Dudosos"], ["dup", "🧬 Duplicados"], ["rev", "🔍 Revisar respaldos"], ["carp", "📂 Por carpeta"]];
   function renderRes(){
     const R = S.res; if(!R) return;
+    const w = W();
+    TABS[0][1] = `${w.ic} Solo en ${w.n}`;
+    $("#fDup").innerHTML = `<option value="">Dispositivo y ${w.N.toLowerCase()}</option><option value="local">Solo en el dispositivo</option><option value="nube">Solo en ${w.n}</option>`.replace(/<option value="([^"]*)">/g, (m, v) => v === $("#fDup").value ? `<option value="${v}" selected>` : m);
     const byLv = {}; R.rows.ambos.forEach(r => byLv[r.m.lv] = (byLv[r.m.lv] || 0) + 1);
     const lvTxt = Object.keys(FC.LV).filter(k => byLv[k]).map(k => `${FC.LV_TXT[k]}: ${num(byLv[k])}`).join(" · ");
     $("#tiles").innerHTML = [
-      ["nube", R.rows.nube.length, "Solo en la nube", `de ${num(R.cloud.length)} en la nube · no están en el dispositivo`],
-      ["local", R.rows.local.length, "Solo en el dispositivo", `de ${num(R.local.length)} en el dispositivo · no están en la nube`],
+      ["nube", R.rows.nube.length, `Solo en ${w.n}`, `de ${num(R.cloud.length)} en ${w.n} · no están en el dispositivo`],
+      ["local", R.rows.local.length, "Solo en el dispositivo", `de ${num(R.local.length)} en el dispositivo · no están en ${w.n}`],
       ["ambos", R.rows.ambos.length, "En ambos", lvTxt || "—"],
       ["dudoso", R.rows.dudoso.length, "Dudosos", "revisalos vos"],
       ["dup", R.dups.length, "Grupos de duplicados", R.dups.length ? `se liberarían ${fmtSize(R.dups.reduce((a, g) => a + g.libera, 0))}` : "sin duplicados"],
-      ["rev", R.rows.rev.filter(r => r.est === "ok").length, "Con copia exacta en la nube", `${fmtSize(R.rows.rev.filter(r => r.est === "ok").reduce((a, r) => a + r.l.size, 0))} · revisalos antes de decidir`]
+      ["rev", R.rows.rev.filter(r => r.est === "ok").length, `Con copia exacta en ${w.n}`, `${fmtSize(R.rows.rev.filter(r => r.est === "ok").reduce((a, r) => a + r.l.size, 0))} · revisalos antes de decidir`]
     ].map(([k, n, t, s]) => `<button class="tile${S.tab === k ? " on" : ""}" data-tab="${k}" type="button"><div class="n">${num(n)}</div><div><b>${t}</b></div><div class="xs mut">${s}</div></button>`).join("");
     $("#tabs").innerHTML = TABS.map(([k, t]) => `<button class="tab${S.tab === k ? " on" : ""}" data-tab="${k}" type="button">${t} (${num(R.rows[k].length)})</button>`).join("");
     $("#fLv").classList.toggle("hide", !(S.tab === "ambos"));
@@ -1485,7 +1607,7 @@ if(typeof module !== "undefined") module.exports = FC;
   }
   document.addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if(!b) return; S.tab = b.dataset.tab; S.shown = 100; renderRes(); });
   ["#fQ", "#fKind", "#fSrc", "#fLv", "#fDup", "#fEst"].forEach(id => $(id).addEventListener("input", () => { S.shown = 100; renderList(); }));
-  const srcLbl = it => (it.src === "local" ? eqDe(it._dev)[0] + " " : "☁️ ") + it.acc;
+  const srcLbl = it => it._dev ? lblS(it._dev) : (it.src === "local" ? eqDe(null)[0] + " " : "☁️ ") + it.acc;
   function filtered(){
     const q = $("#fQ").value.trim().toLowerCase(), k = $("#fKind").value, sr = $("#fSrc").value, lv = S.tab === "ambos" ? $("#fLv").value : "";
     const ld = S.tab === "dup" ? $("#fDup").value : "", es = S.tab === "rev" ? $("#fEst").value : "";
@@ -1590,7 +1712,10 @@ if(typeof module !== "undefined") module.exports = FC;
   }
   function clearThumbs(){ thumbs.forEach(u => u && URL.revokeObjectURL(u)); thumbs.clear(); }
 
-  // Huella (SHA-256) entre el archivo local y el del Takeout
+  // Huella (SHA-256) entre el archivo del dispositivo y el del respaldo (Takeout, otra carpeta o índice con huellas)
+  const sha = async b => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await b.arrayBuffer()))].map(x => x.toString(16).padStart(2, "0")).join("");
+  const huellaDe = async c => c.sha || (c.blob ? sha(c.blob) : c.ent ? sha(await FC.entBlob(c.ent)) : null);
+  const puedeHuella = c => !!(c.sha || c.blob || c.ent);
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-hash]"); if(!b) return;
     const r = S.cur[+b.dataset.hash]; if(!r) return;
@@ -1599,8 +1724,8 @@ if(typeof module !== "undefined") module.exports = FC;
     if(r.l.size > 1024 * 1048576){ toast("El archivo es muy grande para verificarlo en el navegador (más de 1 GB)."); return; }
     b.disabled = true; b.textContent = "Calculando…";
     try{
-      const h = async blob => new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer())).join(",");
-      const [a, c] = await Promise.all([h(r.l.blob), FC.entBlob(r.c.ent).then(h)]);
+      if(!r.l.blob || !puedeHuella(r.c)) throw new Error("hacen falta los dos archivos cargados (o un índice con huellas)");
+      const [a, c] = await Promise.all([sha(r.l.blob), huellaDe(r.c)]);
       b.outerHTML = a === c ? '<span class="badge b-exacto">✔ Idénticos byte a byte</span>' : '<span class="badge b-dudoso" title="Mismo tamaño pero distinto contenido">✖ Contenido distinto</span>';
     }catch(err){ b.disabled = false; b.textContent = "🔎 Verificar huella"; toast("No se pudo leer: " + err.message); }
   });
@@ -1608,14 +1733,14 @@ if(typeof module !== "undefined") module.exports = FC;
   // ---------- CSV ----------
   function csv(rowsByCat){
     const q = v => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const H = ["Categoría", "Nivel", "Motivo", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Dispositivo: carpeta", "Nube: nombre", "Nube: fecha", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta", "Nube: álbumes"];
-    const CAT = {nube: "Solo en la nube", local: "Solo en el dispositivo", ambos: "En ambos", dudoso: "Dudoso"};
+    const H = ["Categoría", "Nivel", "Motivo", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Dispositivo: carpeta", "Nube: nombre", "Nube: fecha", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta", "Nube: álbumes"].map(x => x.replace(/^Nube:/, W().N + ":"));
+    const CAT = {nube: "Solo en " + W().n, local: "Solo en el dispositivo", ambos: "En ambos", dudoso: "Dudoso"};
     const lines = [H.join(";")];
     for(const [cat, rows] of rowsByCat) for(const r of rows){
       const l = r.l, c = r.c;
       lines.push([CAT[cat], r.m ? FC.LV_TXT[r.m.lv] : "", r.m ? r.m.why : "",
         l ? l.name : "", l ? fmtD(l.date) : "", l ? l.size : "", l ? l.acc : "", l ? l.path : "", l ? carpetaDe(l) : "",
-        c ? c.name : "", c ? fmtD(c.date) : "", c ? (c.size || "") : "", c ? c.acc : "", c ? c.path : "", c && c.albums ? c.albums.join(", ") : ""].map(q).join(";"));
+        c ? c.name : "", c ? fmtD(c.date) : "", c ? (c.size || "") : "", c ? c.acc : "", c ? (c._dev ? carpetaDe(c) + "/" + c.name : c.path) : "", c && c.albums ? c.albums.join(", ") : ""].map(q).join(";"));
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], {type: "text/csv;charset=utf-8"}));
@@ -1625,7 +1750,7 @@ if(typeof module !== "undefined") module.exports = FC;
   function csvDup(groups){
     const q = v => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const lines = [["Grupo", "Lado", "Tipo", "Motivo", "Se liberarían (bytes)", "Nombre", "Fecha", "Tamaño (bytes)", "Origen", "Ruta", "Carpeta"].join(";")];
-    groups.forEach((g, i) => g.items.forEach(it => lines.push([i + 1, g.lado === "nube" ? "Nube" : "Dispositivo", g.visual ? "Visual" : "Idénticos", g.why, g.libera, it.name, fmtD(it.date), it.size || "", it.acc, it.path, it.src === "local" ? carpetaDe(it) : ""].map(q).join(";"))));
+    groups.forEach((g, i) => g.items.forEach(it => lines.push([i + 1, g.lado === "nube" ? W().N : "Dispositivo", g.visual ? "Visual" : "Idénticos", g.why, g.libera, it.name, fmtD(it.date), it.size || "", it.acc, it.path, it._dev ? carpetaDe(it) : ""].map(q).join(";"))));
     bajar(lines, "duplicados");
   }
   function bajar(lines, nombre){
@@ -1671,6 +1796,9 @@ if(typeof module !== "undefined") module.exports = FC;
       <li>Formato <b>.zip</b>. Elegí el tamaño más grande que te convenga: si sale en varias partes, en la app elegí <b>todas juntas</b>.</li>
       <li>Cuando llegue el mail, descargá los .zip. No hace falta descomprimirlos: la app los lee directo.</li></ol>
       <p class="mut">Takeout es una copia del momento en que lo pediste: lo que subas después no aparece hasta el próximo. Takeout no incluye la "Carpeta bloqueada" de Google Fotos.</p>
+      <h4>Respaldo en otra carpeta o en otro equipo</h4>
+      <p>En <b>🗂️ Otra carpeta o el índice de otro equipo</b> elegís contra qué comparar en vez de Google Fotos (o además): un disco externo, otra carpeta de la misma PC o lo que hay en el celular. La carpeta de respaldo <b>nunca se toca</b>: solo se aparta del lado «Dispositivo», y solo lo que tiene una copia exacta en el respaldo. Si las dos carpetas se superponen (una está dentro de la otra), los archivos que son el mismo quedan bloqueados.</p>
+      <p><b>Entre equipos:</b> en el equipo A agregá la carpeta del lado «Dispositivo» y tocá <b>📤</b> para exportar su índice (.json, solo datos, sin las fotos). Con "huellas byte a byte" el otro equipo puede verificar copias exactas. Pasá el archivo al equipo B y abrilo con <b>📥 Importar índice de otro equipo</b>. Ejemplo: en la PC, revisar <code>D:\Fotos</code> contra el índice del celular. En el celular (web) se puede revisar y exportar el CSV, pero no apartar.</p>
       <h4>Takeout desde Drive</h4>
       <p>En Takeout, en "Método de entrega", elegí <b>Agregar a Drive</b>. Después tocá <b>☁️ Elegir los .zip en Drive</b> y seleccioná todas las partes (están en la carpeta "Takeout"). La app solo ve los archivos que elegís y lee el índice y los datos de cada foto, no las fotos enteras: de varios GB baja unos pocos MB.</p>
       <p><b>Configuración inicial, una sola vez</b>, en el mismo proyecto de Google Cloud:</p>
@@ -1728,27 +1856,27 @@ if(typeof module !== "undefined") module.exports = FC;
   function estado(r){
     const l = r.l, c = r.c, m = r.m;
     if(l.apartado){ r.motivo = "ya está apartado en _para_borrar"; return "apa"; }
+    if(r.mismo === true || (r.mismo === undefined && mismoSync(l, c))){ r.motivo = "es el mismo archivo en los dos lados (las carpetas se superponen): no es un respaldo"; return "blk"; }
     if(protegida(FC.dirName(l.path)) || protegida(l.path)){ r.motivo = "está en una carpeta protegida"; return "blk"; }
-    if(!cuentaOk(c.acc)){ r.motivo = `la cuenta "${c.acc}" no está elegida como respaldo`; return "blk"; }
+    if(!cuentaOk(c.acc)){ r.motivo = `${c._dev ? "el respaldo" : "la cuenta"} "${c.acc}" no está elegido como respaldo`; return "blk"; }
     if(c.src === "picker"){
       if(l._manual){ r.motivo = "confirmada a mano por vos: la viste lado a lado con la del Picker (no hay comparación exacta)"; return "man"; }
       r.motivo = "las fotos elegidas en vivo no traen tamaño: no se puede confirmar que sea una copia exacta. Si al verlas lado a lado son la misma, la podés confirmar a mano"; return "conf";
     }
-    if(!c.size || !l.size || c.size !== l.size){ r.motivo = c.size && c.size < l.size ? "la copia de la nube pesa menos (posible recompresión): perderías calidad" : "la copia de la nube no tiene el mismo tamaño"; return "blk"; }
+    if(!c.size || !l.size || c.size !== l.size){ const dn = c._dev ? "del respaldo" : "de la nube"; r.motivo = c.size && c.size < l.size ? `la copia ${dn} pesa menos (posible recompresión): perderías calidad` : `la copia ${dn} no tiene el mismo tamaño`; return "blk"; }
     if(l._hashOk === true){ r.motivo = "huella verificada: idénticos byte a byte"; return "ok"; }
     if(l._hashOk === false){ r.motivo = "la huella no coincide: el contenido es distinto"; return "blk"; }
-    const puede = !!(l.blob && c.ent);
+    const puede = !!(l.blob && puedeHuella(c));
     if((m.lv === "exacto" || m.lv === "identico") && !cfg.exigirHuella){ r.motivo = m.lv === "exacto" ? "mismo nombre y tamaño" : "mismo tamaño y misma fecha y hora"; return "ok"; }
     r.motivo = cfg.exigirHuella ? "falta verificar la huella" : "mismo tamaño, pero la coincidencia no es exacta: verificá la huella";
-    if(!puede){ r.motivo += " (para verificar hay que tener cargados los .zip y la carpeta)"; return "blk"; }
+    if(!puede){ r.motivo += c._dev ? " (para verificar hay que tener cargadas las dos carpetas, o un índice exportado con huellas)" : " (para verificar hay que tener cargados los .zip y la carpeta)"; return "blk"; }
     return "ver";
   }
   async function verificarPar(l, c){
     try{
-      if(!l.blob || !c.ent || l.size !== c.size) return null;
+      if(!l.blob || !puedeHuella(c) || l.size !== c.size) return null;
       if(l.size > 1024 * 1048576) return null;
-      const h = async b => new Uint8Array(await crypto.subtle.digest("SHA-256", await b.arrayBuffer())).join(",");
-      const [x, y] = await Promise.all([h(l.blob), FC.entBlob(c.ent).then(h)]);
+      const [x, y] = await Promise.all([sha(l.blob), huellaDe(c)]);
       l._hashOk = x === y; return l._hashOk;
     }catch(e){ return null; }
   }
@@ -1776,12 +1904,17 @@ if(typeof module !== "undefined") module.exports = FC;
       if(!s.fecha) avisos.push(`No se sabe la fecha del Takeout de <b>${esc(s.acc)}</b>: algo pudo haberse borrado de la nube después.`);
       else { const dias = Math.floor((Date.now() - s.fecha) / 864e5); if(dias > 14) avisos.push(`El Takeout de <b>${esc(s.acc)}</b> tiene ${dias} días: algo pudo haberse borrado de la nube después. Conviene pedir uno nuevo antes de apartar.`); }
     }
+    for(const s of S.cloud.filter(x => x.kind === "indice")){
+      const dias = Math.floor((Date.now() - (s.fecha || 0)) / 864e5);
+      if(dias > 14) avisos.push(`El índice de <b>${esc(s.acc)}</b> tiene ${dias} días: algo pudo haberse borrado de ese equipo después. Conviene exportarlo de nuevo antes de apartar.`);
+      if(s.mismoEquipo) avisos.push(`El índice de <b>${esc(s.acc)}</b> se exportó desde este mismo navegador: si es de una carpeta de este equipo, conviene elegir la carpeta directamente.`);
+    }
     const accs = [...new Set(S.cloud.map(s => s.acc))];
     const chipC = S.carpeta ? `<div class="row" style="margin:4px 0 8px"><span class="chip">📂 ${esc(S.carpeta.acc)}${S.carpeta.path ? " / " + esc(S.carpeta.path) : ""}${S.carpeta.donde ? " (" + esc(S.carpeta.donde) + ")" : ""} <button data-carpx type="button" title="Quitar filtro">✕</button></span></div>` : "";
     P.innerHTML = (S.tab === "rev" ? `<div class="note">La app <b>nunca borra</b>: nada viene marcado, solo se pueden marcar copias exactas (o fotos del Picker que confirmes a mano) y "Apartar" mueve los archivos a <code>_para_borrar</code> (se puede deshacer).${FSA ? "" : " En este navegador solo se puede revisar y exportar la lista."}</div>` : "") +
       avisos.map(x => `<div class="warn">⚠️ ${x}</div>`).join("") +
       `<details class="reglas"${S.reglasOpen ? " open" : ""}><summary>🛡️ Reglas de seguridad</summary>
-        <div style="margin-top:8px"><b class="sm">Cuentas que valen como respaldo</b><div class="row" style="margin-top:4px">${accs.map(x => `<label class="chk"><input type="checkbox" data-cta="${esc(x)}" ${cuentaOk(x) ? "checked" : ""}> ${esc(x)}</label>`).join("") || '<span class="mut sm">Sin cuentas cargadas.</span>'}</div></div>
+        <div style="margin-top:8px"><b class="sm">Cuentas y carpetas que valen como respaldo</b><div class="row" style="margin-top:4px">${accs.map(x => `<label class="chk"><input type="checkbox" data-cta="${esc(x)}" ${cuentaOk(x) ? "checked" : ""}> ${esc(x)}</label>`).join("") || '<span class="mut sm">Sin cuentas cargadas.</span>'}</div></div>
         <div style="margin-top:10px"><b class="sm">Carpetas protegidas</b> <span class="xs mut">(nunca se pueden marcar)</span><div>${cfg.protegidas.map(p => `<span class="chip">🔒 ${esc(p)} <button data-unprot="${esc(p)}" type="button">✕</button></span>`).join("") || '<span class="mut sm">Ninguna. Se agregan desde "📂 Por carpeta" o acá.</span>'}</div>
           <div class="row" style="margin-top:6px"><input type="text" id="protIn" placeholder="Ruta de la carpeta (ej. Imágenes/Familia)" style="flex:1;min-width:180px"><button class="btn xs" id="protAdd" type="button">🔒 Proteger</button></div></div>
         <div style="margin-top:10px"><label class="chk"><input type="checkbox" id="exHu" ${cfg.exigirHuella ? "checked" : ""}> Exigir huella verificada (byte a byte) para poder marcar</label></div>
@@ -1824,8 +1957,8 @@ if(typeof module !== "undefined") module.exports = FC;
     $("#selNone").onclick = () => { S.sel.clear(); renderList(); };
     $("#selCsv").onclick = () => csvRev(selRows(), "marcados");
     $("#selHash").onclick = async () => {
-      const objs = filtered().filter(r => (r.est === "ver" || (r.est === "ok" && r.l._hashOk === undefined)) && r.l.blob && r.c.ent);
-      if(!objs.length){ toast("No hay huellas para verificar en la vista actual (hacen falta los .zip y la carpeta cargados)."); return; }
+      const objs = filtered().filter(r => (r.est === "ver" || (r.est === "ok" && r.l._hashOk === undefined)) && r.l.blob && puedeHuella(r.c));
+      if(!objs.length){ toast("No hay huellas para verificar en la vista actual (hacen falta los dos lados cargados: los .zip o la carpeta de respaldo, o un índice con huellas)."); return; }
       const bt = $("#selHash"); bt.disabled = true; let i = 0, ok = 0, mal = 0;
       for(const r of objs){ const v = await verificarPar(r.l, r.c); if(v === true) ok++; else if(v === false) mal++; i++; bt.textContent = `Verificando ${i} de ${objs.length}…`; }
       toast(`Huellas: ${ok} idénticas${mal ? `, ${mal} distintas (quedan bloqueadas)` : ""}.`);
@@ -1837,8 +1970,8 @@ if(typeof module !== "undefined") module.exports = FC;
   function csvRev(rows, nombre){
     const q = v => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const E = {ok: "Se puede marcar", blk: "Bloqueado", ver: "Para verificar", apa: "Apartado", conf: "Para confirmar a mano", man: "Confirmada a mano"};
-    const lines = [["Estado", "Motivo", "Nivel", "Huella", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Dispositivo: carpeta", "Nube: nombre", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta"].join(";")];
-    rows.forEach(r => lines.push([E[r.est], r.motivo, FC.LV_TXT[r.m.lv], r.l._hashOk === true ? "idénticos" : r.l._hashOk === false ? "distintos" : "", r.l.name, fmtD(r.l.date), r.l.size, r.l.acc, r.l.path, carpetaDe(r.l), r.c.name, r.c.size || "", r.c.acc, r.c.path].map(q).join(";")));
+    const lines = [["Estado", "Motivo", "Nivel", "Huella", "Dispositivo: nombre", "Dispositivo: fecha", "Dispositivo: tamaño (bytes)", "Dispositivo: origen", "Dispositivo: ruta", "Dispositivo: carpeta", "Nube: nombre", "Nube: tamaño (bytes)", "Nube: cuenta", "Nube: ruta"].map(x => x.replace(/^Nube:/, W().N + ":")).join(";")];
+    rows.forEach(r => lines.push([E[r.est], r.motivo, FC.LV_TXT[r.m.lv], r.l._hashOk === true ? "idénticos" : r.l._hashOk === false ? "distintos" : "", r.l.name, fmtD(r.l.date), r.l.size, r.l.acc, r.l.path, carpetaDe(r.l), r.c.name, r.c.size || "", r.c.acc, r.c._dev ? carpetaDe(r.c) + "/" + r.c.name : r.c.path].map(q).join(";")));
     bajar(lines, nombre);
   }
   function csvCarp(nodes){
@@ -1967,12 +2100,16 @@ if(typeof module !== "undefined") module.exports = FC;
       const perms = new Map();
       for(const s of roots){ try{ let p = await s.root.queryPermission({mode: "readwrite"}); if(p !== "granted") p = await s.root.requestPermission({mode: "readwrite"}); perms.set(s, p === "granted"); }catch(e){ perms.set(s, false); } }
       let i = 0, okn = 0; const errs = [];
+      // Nunca apartar un archivo que es el respaldo de otro marcado (carpetas superpuestas)
+      const porTam = new Map(); for(const r of conRaiz) if(r.c._dev){ const k = r.c.size; if(!porTam.has(k)) porTam.set(k, []); porTam.get(k).push(r.c); }
+      const esRespaldo = async l => { for(const c of porTam.get(l.size) || []) if(await mismoArchivo(l, c)) return true; return false; };
       const ts = new Date(), tss = ts.toISOString().slice(0, 19).replace(/[:T]/g, "-");
       for(const s of roots){
         const rs2 = conRaiz.filter(r => srcDe(r.l) === s);
         if(!perms.get(s)){ errs.push(`${s.root.name}: no se dio permiso para modificar la carpeta`); i += rs2.length; continue; }
         const log = [];
         for(const r of rs2){
+          if(await esRespaldo(r.l)){ errs.push(`${r.l.rel}: es el respaldo de otro archivo marcado (no se tocó)`); i++; continue; }
           try{ const conf = r.est === "man" ? "manual" : "exacta", dest = await mover(s.root, r.l.rel, "_para_borrar/" + r.l.rel); log.push({rel: r.l.rel, dest, size: r.l.size, name: r.l.name, conf}); r.l.apartado = true; r.l.blob = null; S.sel.delete(r.l); okn++; }
           catch(e){ errs.push(`${r.l.rel}: ${e.message}`); }
           i++; d.querySelector("#apProg").classList.remove("hide"); d.querySelector("#apProg").firstChild.style.width = Math.round(i * 100 / conRaiz.length) + "%";

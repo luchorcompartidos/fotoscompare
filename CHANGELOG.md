@@ -2,6 +2,7 @@
 
 > Lo más nuevo arriba. El detalle de cada versión está también en las Releases de GitHub.
 
+- **v0.2.3** (2026-12-16): respaldo en otra carpeta del mismo equipo o en otro equipo (📤 exportar índice `.json` con huellas opcionales, 📥 importarlo); bloqueo de carpetas superpuestas; textos «la nube» / «el respaldo» según el caso; arreglado el botón «Elegir archivos» del dispositivo, que no hacía nada.
 - **v0.2.2** (2026-12-16): dispositivo: equipo (PC o Celular) y ubicación opcional; se muestra el equipo, la carpeta elegida y la carpeta completa de cada archivo en fuentes, "Se compara", resultados, Por carpeta, confirmar a mano, apartar, Apartados, historial y CSV (columna "Carpeta").
 - **v0.2.1** (2026-12-16): fotos del Picker: "✋ Confirmar a mano" de a una o en bloque (hasta 300, con exclusión), estados "Para confirmar a mano" y "Confirmada a mano", casilla extra al apartar y columna `Confirmación` en el registro.
 - **v0.2.0** (2026-12-12): bloque de versión nuevo (`plantilla/version-bloque.html`): aviso al abrir, al volver y cada 30 min; recarga sola una vez por versión si llegó una copia vieja (primeros 8 s, sin tocar); texto de web instalada.

@@ -18,6 +18,9 @@ Un solo `index.html`, sin dependencias. Se arma desde tres fuentes con un script
    - Fuentes: Takeout, Picker y local. La carpeta local usa File System Access si existe; si no, `webkitdirectory`.
    - Compara y arma las filas (`buildRows`, `applyVisual`), con pestañas, miniaturas y CSV.
    - Revisar respaldos: `estado()` (estados `ok`, `ver`, `blk`, `apa`, y para el Picker `conf`/`man` con `l._manual`), `marcable()`, selección, `confirmarUna()`/`confirmarVarios()` (vistas con `urlVista()`), `apartar()` y `verApartados()`. "Por carpeta" con `carpetas()`.
+   - Respaldo que no es de Google (v0.2.3): fuentes en `S.cloud` con `kind: "local"` y `lado: "c"` (carpeta, vía `addLocal(list, {side: "c"})`) o `kind: "indice"` (importado). Sus archivos tienen `src: "local"` y `_dev`, igual que los del dispositivo; `srcDe()`/`apartar()` solo miran `S.local`, así que nunca se mueven. `W()` da los textos («la nube» o «el respaldo»).
+   - Mismo archivo en los dos lados: `mismoArchivo()` (con `isSameEntry` si hay handles) y `mismoSync()` (nombre + tamaño + `mtime`, solo si el respaldo es de este equipo: carpeta o índice con `devId` = `DEV_ID`). `marcarMismos()` corre tras comparar; `apartar()` vuelve a controlar contra todos los respaldos marcados del mismo tamaño.
+   - Índice exportado: `{app: "FotosCompare", tipo: "indice", v: 1, devId, fecha, acc, equipo, carpeta, ubic, items}` (`limpio()` + `sha` en hexadecimal opcional, sin miniatura EXIF). La huella usa `huellaDe(c)`: `c.sha`, `c.blob` o `c.ent`.
    - IndexedDB `fotoscompare` v2, con los stores `fuentes`, `historial`, `apartados` y `raices`.
 4. **Bloque de versión:** `plantilla/version-bloque.html` del repo home, tal cual (`LOG_FN` vacío), desde v0.2.0.
 
@@ -47,4 +50,5 @@ Pruebas que se usaron, con Chrome headless (Playwright) y archivos generados con
 - **Picker:** respuestas simuladas con `page.route` y un objeto `google.accounts.oauth2` falso.
 - **Confirmar a mano (v0.2.1):** Picker simulado (`page.route` para sessions, mediaItems y `baseUrl` con CORS) + carpeta en OPFS: una por una, en bloque con exclusión, "Quitar confirmación", casilla extra al apartar y registro con `manual`.
 - **De dónde es cada archivo (v0.2.2):** fuente con `equipo`, `carpeta` y `ubic` (se guardan con el índice); `ligar()` pone `it._dev` en cada archivo; `carpetaDe()`, `raizTxt()` y `eqDe()` arman los textos. Prueba: Takeout .zip + carpeta en OPFS con ubicación `D:\Fotos` + "Elegir archivos" como celular.
+- **Carpeta contra carpeta e índice (v0.2.3):** OPFS con `resp/` y `rev/` (mismo nombre y tamaño, uno con contenido distinto), `showDirectoryPicker` simulado con una cola de rutas: verificación de huellas, apartar solo del dispositivo, exportar con huellas (`expect_download`) e importar con `set_input_files`; carpetas superpuestas (la misma, y una subcarpeta como respaldo) quedan bloqueadas y no se aparta el respaldo.
 - **Apartar y deshacer:** sobre OPFS, reemplazando `window.showDirectoryPicker` por `navigator.storage.getDirectory()`. Servir con `python3 -m http.server`, porque OPFS e IndexedDB no funcionan en `file://`.
