@@ -56,4 +56,5 @@
 - Archivos principales: `index.html` (es la fuente de verdad: estilos + interfaz, `<script>` del núcleo `FC`, `<script>` de la app y el bloque de versión). Detalle en `DESARROLLO-TECNICO.md`.
 - Cómo se publica: push a main → GitHub Pages; `release.yml` crea la Release.
 - Cómo se prueba: Chrome headless (Playwright) servido con `python3 -m http.server` (OPFS e IndexedDB no andan en `file://`); ver «Cómo se construye y se prueba» en `DESARROLLO-TECNICO.md`.
+- **Antes de cada push con Release:** poner en `<meta name="app-version">` el número que va a salir (el flujo no lo cambia; si queda viejo, la app muestra siempre el aviso de versión nueva y no se puede recargar a la última).
 - Releases: según `ESTANDAR-VERSIONES.md` del repo home (`[major]` / `[minor]` / `[patch]` / `[skip release]` en el commit).
