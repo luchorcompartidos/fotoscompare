@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="v0.2.4">
+<meta name="app-version" content="v0.2.5">
 <meta name="theme-color" content="#1d4ed8">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
@@ -90,6 +90,9 @@
   .th img{width:100%;height:100%;object-fit:cover}
   .it .nm{font-weight:600;word-break:break-all}
   .it .meta{font-size:12px;color:var(--mut);word-break:break-word}
+  .it .fa{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+  .it .fa button{font:inherit;font-size:12px;padding:1px 7px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+  .it .fa button:hover{border-color:currentColor}
   .it .acts{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
   .why{font-size:12px;margin-top:3px}
   .more{text-align:center;margin:10px 0}
@@ -257,6 +260,11 @@
       <select id="fDup" class="hide"><option value="">Dispositivo y nube</option><option value="local">Solo en el dispositivo</option><option value="nube">Solo en la nube</option></select>
       <select id="fEst" class="hide"><option value="">Todos los estados</option><option value="ok">Se pueden marcar</option><option value="ver">Para verificar</option><option value="conf">Para confirmar a mano</option><option value="man">Confirmadas a mano</option><option value="blk">Bloqueados</option><option value="apa">Apartados</option></select>
       <select id="fLv"><option value="">Todos los niveles</option><option value="exacto">Exacto</option><option value="identico">Idéntico (otro nombre)</option><option value="fuerte">Fuerte</option><option value="visual">Visual (misma imagen)</option><option value="probable">Probable</option><option value="dudoso">Dudoso</option></select>
+    </div>
+    <div class="row" id="ordRow" style="margin:-4px 0 10px">
+      <label class="chk">Ordenar por <select id="fOrd"><option value="">Orden de la comparación</option><option value="size">Tamaño</option><option value="name">Nombre de archivo</option><option value="ubic">Ubicación (carpeta)</option><option value="date">Fecha</option></select></label>
+      <button class="btn xs" id="fDir" type="button" title="Cambiar entre descendente y ascendente">↓ Descendente</button>
+      <select id="fLado" class="hide" title="En las parejas, qué archivo se usa para ordenar"><option value="l">según el dispositivo</option><option value="c">según el respaldo</option></select>
     </div>
     <div id="pre"></div>
     <div class="list" id="list"></div>
@@ -1616,7 +1624,7 @@ if(typeof module !== "undefined") module.exports = FC;
     const q = $("#fQ").value.trim().toLowerCase(), k = $("#fKind").value, sr = $("#fSrc").value, lv = S.tab === "ambos" ? $("#fLv").value : "";
     const ld = S.tab === "dup" ? $("#fDup").value : "", es = S.tab === "rev" ? $("#fEst").value : "";
     if(S.tab === "carp") return S.res.rows.carp.filter(n => (!sr || sr === n.lbl) && (!q || (n.acc + "/" + n.path).toLowerCase().includes(q)));
-    return S.res.rows[S.tab].filter(r => {
+    return ordenar(S.res.rows[S.tab].filter(r => {
       if(es && r.est !== es) return false;
       if(S.tab === "rev" && S.carpeta && !enCarpeta(r.l, S.carpeta)) return false;
       if(ld && r.lado !== ld) return false;
@@ -1626,8 +1634,70 @@ if(typeof module !== "undefined") module.exports = FC;
       if(lv && (!r.m || r.m.lv !== lv)) return false;
       if(q && !its.some(i => (i.name + " " + i.path + " " + (i.albums || []).join(" ")).toLowerCase().includes(q))) return false;
       return true;
-    });
+    }));
   }
+  // ---------- Orden de los resultados (v0.2.5) ----------
+  const ORD = (() => { try{ return JSON.parse(localStorage.getItem("fc-orden")) || {}; }catch(e){ return {}; } })();
+  ORD.by = ORD.by || ""; ORD.desc = ORD.desc !== false; ORD.lado = ORD.lado || "l";
+  const ubicDe = it => it.src === "local" || it._dev ? carpetaDe(it) : (it.acc || "") + "/" + FC.dirName(it.path || "");
+  const CLAVE = {size: it => it.size || 0, name: it => (it.name || "").toLowerCase(), ubic: it => ubicDe(it).toLowerCase(), date: it => it.date ? it.date.t : null};
+  function ordenar(rows){
+    if(!ORD.by) return rows;
+    const k = CLAVE[ORD.by], sg = ORD.desc ? -1 : 1;
+    const rep = r => S.tab === "dup" ? r.items[0] : (ORD.lado === "c" ? (r.c || r.l) : (r.l || r.c));
+    const val = r => S.tab === "dup" && ORD.by === "size" ? r.items.reduce((a, i) => a + (i.size || 0), 0) : (rep(r) ? k(rep(r)) : null);
+    return rows.map(r => [val(r), r]).sort((a, b) => {
+      if(a[0] === null || a[0] === undefined) return (b[0] === null || b[0] === undefined) ? 0 : 1;   // sin dato: siempre al final
+      if(b[0] === null || b[0] === undefined) return -1;
+      return sg * (typeof a[0] === "string" ? a[0].localeCompare(b[0], "es", {numeric: true}) : a[0] - b[0]);
+    }).map(x => x[1]);
+  }
+  function pintarOrden(){
+    $("#fOrd").value = ORD.by; $("#fLado").value = ORD.lado;
+    $("#fDir").textContent = ORD.desc ? "↓ Descendente" : "↑ Ascendente";
+    $("#fDir").disabled = !ORD.by;
+    $("#ordRow").classList.toggle("hide", S.tab === "carp");
+    $("#fLado").classList.toggle("hide", !ORD.by || S.tab === "nube" || S.tab === "local" || S.tab === "dup");
+  }
+  const guardarOrden = () => { try{ localStorage.setItem("fc-orden", JSON.stringify(ORD)); }catch(e){} pintarOrden(); S.shown = 100; renderList(); };
+  $("#fOrd").addEventListener("input", () => { ORD.by = $("#fOrd").value; ORD.desc = ORD.by !== "name" && ORD.by !== "ubic"; guardarOrden(); });
+  $("#fDir").addEventListener("click", () => { ORD.desc = !ORD.desc; guardarOrden(); });
+  $("#fLado").addEventListener("input", () => { ORD.lado = $("#fLado").value; guardarOrden(); });
+  pintarOrden();
+  // ---------- Ubicación y abrir, por archivo (v0.2.5) ----------
+  const MIME = {jpg: "image/jpeg", jpeg: "image/jpeg", jpe: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp", heic: "image/heic", heif: "image/heif", mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", "3gp": "video/3gpp", mkv: "video/x-matroska"};
+  function textoUbic(it){
+    if(it.src === "local" || it._dev) return {t: carpetaDe(it), completa: !!(it._dev && it._dev.ubic)};
+    if(it.src === "picker") return {t: it.url || it.name, completa: true, nube: true};
+    return {t: (it.acc ? it.acc + " · " : "") + (it.path || it.name), completa: true, nube: true};
+  }
+  async function copiar(t){
+    try{ await navigator.clipboard.writeText(t); return true; }catch(e){}
+    const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+    let ok = false; try{ ok = document.execCommand("copy"); }catch(e){} ta.remove(); return ok;
+  }
+  document.addEventListener("click", async e => {
+    const cp = e.target.closest("[data-cp]"), ab = e.target.closest("[data-ab]");
+    if(cp){
+      const it = thumbIt.get(cp.dataset.cp); if(!it) return;
+      const u = textoUbic(it);
+      if(!await copiar(u.t)){ dlg(`<h3>📋 Ubicación</h3><p class="sm">No se pudo copiar sola. Seleccionala y copiala:</p><input type="text" readonly value="${esc(u.t)}" style="width:100%" onfocus="this.select()"><div class="acts"><button class="btn" type="button" data-x>Cerrar</button></div>`); return; }
+      toast(u.nube ? "Copiado: " + u.t : u.completa ? "Copiada la carpeta. En el Explorador: Ctrl+L, pegar y Enter." : "Copiada la carpeta desde la elegida. Para la ruta completa, escribí la ubicación al agregar la fuente.");
+      return;
+    }
+    if(ab){
+      const it = thumbIt.get(ab.dataset.ab); if(!it) return;
+      const w = window.open("", "_blank");   // se abre ya (si no, el navegador lo bloquea por esperar)
+      try{
+        const b0 = it.blob || (it.ent && await FC.entBlob(it.ent));
+        if(!b0) throw new Error("el archivo no está cargado");
+        const tp = b0.type || MIME[FC.ext(it.file || it.name)] || "application/octet-stream";
+        const url = URL.createObjectURL(b0.type ? b0 : new Blob([b0], {type: tp}));
+        if(w) w.location.href = url; else window.open(url, "_blank");
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
+      }catch(err){ if(w) w.close(); toast("No se pudo abrir: " + err.message); }
+    }
+  });
   function cell(it){
     if(!it) return '<div class="th">—</div><div></div>';
     const d = it.date ? `${fmtD(it.date)} <span class="xs">(${D_KIND[it.date.kind] || ""})</span>` : "sin fecha";
@@ -1636,7 +1706,8 @@ if(typeof module !== "undefined") module.exports = FC;
     return `<div class="th" data-th="${thumbKey(it)}">${it.kind === "video" ? "🎬" : "🖼️"}</div>
       <div><div class="nm">${esc(it.name)}${it.edited ? ' <span class="badge">editada</span>' : ""}</div>
       <div class="meta">${d} · ${fmtSize(it.size)}${dims}</div>
-      ${it.src === "local" ? `<div class="meta" title="Ruta dentro de la carpeta elegida: ${esc(it.path)}">${esc(srcLbl(it))} · 📁 ${esc(carpetaDe(it))}</div>` : `<div class="meta">${esc(srcLbl(it))} · ${esc(it.path)}${alb}</div>`}</div>`;
+      ${it.src === "local" ? `<div class="meta" title="Ruta dentro de la carpeta elegida: ${esc(it.path)}">${esc(srcLbl(it))} · 📁 ${esc(carpetaDe(it))}</div>` : `<div class="meta">${esc(srcLbl(it))} · ${esc(it.path)}${alb}</div>`}
+      <div class="fa"><button type="button" data-cp="${thumbKey(it)}" title="${it.src === "local" || it._dev ? "Copiar la carpeta del archivo para pegarla en el Explorador de archivos" : "Copiar dónde está en el respaldo"}">📋 Copiar ubicación</button>${it.blob || it.ent ? `<button type="button" data-ab="${thumbKey(it)}" title="Abrir el archivo en otra pestaña">👁 Abrir</button>` : ""}</div></div>`;
   }
   const thumbs = new Map(), thumbIt = new Map();
   let thumbN = 0;
@@ -1644,7 +1715,7 @@ if(typeof module !== "undefined") module.exports = FC;
   function renderList(){
     const rows = filtered(), show = rows.slice(0, S.shown);
     const pair = S.tab === "ambos" || S.tab === "dudoso";
-    renderPre();
+    renderPre(); pintarOrden();
     $("#selbar").classList.toggle("hide", S.tab !== "rev");
     if(S.tab === "rev") renderSel();
     if(S.tab === "carp"){
@@ -1839,6 +1910,7 @@ if(typeof module !== "undefined") module.exports = FC;
       <h4>3. Dispositivo</h4>
       <ul><li><b>PC</b>: "Elegir carpeta" (por ejemplo Imágenes o la copia del celular). El navegador pide confirmar que la página puede leerla.</li>
       <li><b>Celular</b>: "Elegir archivos" abre la galería; seleccioná las fotos y videos a comparar.</li>
+      <li><b>Ordenar y ubicar</b>: en los resultados elegí <i>Ordenar por</i> (tamaño, nombre, ubicación o fecha) y tocá el botón para cambiar entre descendente y ascendente; en las parejas elegís si se ordena por el dispositivo o por el respaldo. Cada archivo tiene <b>📋 Copiar ubicación</b> (pegala en el Explorador con Ctrl+L) y <b>👁 Abrir</b> (lo muestra en otra pestaña). El navegador no puede abrir el Explorador por sí solo.</li>
       <li><b>De dónde es cada archivo</b>: elegí si es la PC o el celular y, si querés, escribí la ubicación (por ejemplo <code>D:\\Fotos</code>). El navegador solo informa el nombre de la carpeta elegida; con la ubicación, cada archivo muestra su carpeta completa en los resultados, en "Por carpeta", al confirmar a mano, al apartar y en los CSV.</li>
       <li>Se lee la fecha y el tamaño de JPEG, PNG, <b>HEIC/HEIF</b>, AVIF, MP4 y MOV.</li></ul>
       <h4>Niveles de coincidencia</h4>

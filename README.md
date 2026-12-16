@@ -6,6 +6,10 @@ Compara las fotos y videos de un **dispositivo** (PC con Windows o celular Andro
 
 Todo se procesa en el navegador: no se sube nada a ningún servidor.
 
+## Ordenar y ubicar cada archivo (v0.2.5)
+
+En los resultados: **Ordenar por** tamaño, nombre de archivo, ubicación (carpeta) o fecha, en orden descendente o ascendente (en las parejas, según el dispositivo o según el respaldo). La elección queda guardada. Cada archivo, de los dos lados, tiene **📋 Copiar ubicación** y, si está cargado, **👁 Abrir** (lo muestra en otra pestaña). Ningún navegador deja que una web abra el Explorador de archivos: se copia la carpeta y se pega en la barra del Explorador (Ctrl+L, pegar, Enter). Para que la ruta sea completa, escribí la ubicación al agregar la carpeta (por ejemplo `D:\Fotos`).
+
 ## Instalar la app (v0.2.4)
 
 Menú ⋯ → **📲 Instalar la app** (o el ícono de instalar de Chrome/Edge; en el celular, Chrome ⋮ → *Agregar a la pantalla principal*). Queda con su ícono y abre en su propia ventana. Es la misma web: se actualiza sola con cada versión, conserva lo guardado y abre sin conexión (para comparar contra Google hace falta internet).

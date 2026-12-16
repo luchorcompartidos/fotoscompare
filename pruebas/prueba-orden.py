@@ -1,0 +1,43 @@
+# Prueba de ordenar y ubicar (v0.2.5): servir el repo con `python3 -m http.server 8765` y correr este script (Playwright).
+# Necesita /tmp/fcp/disp/Fotos (con subcarpeta Viaje) y /tmp/fcp/resp/Fotos con algunas fotos iguales (se generaron con PIL).
+import asyncio, sys
+from playwright.async_api import async_playwright
+async def main():
+  async with async_playwright() as p:
+    b = await p.chromium.launch()
+    ctx = await b.new_context(permissions=["clipboard-read","clipboard-write"])
+    pg = await ctx.new_page()
+    errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+    await pg.route("**/api.github.com/**", lambda r: r.abort())
+    await pg.goto("http://localhost:8765/index.html"); await pg.wait_for_timeout(800)
+    await pg.evaluate("delete window.showDirectoryPicker")
+    await pg.fill("#rsAcc","Disco"); await pg.fill("#rsUbic","E:\\Respaldo")
+    await pg.set_input_files("#rsDir","/tmp/fcp/resp/Fotos"); await pg.wait_for_timeout(1500)
+    await pg.fill("#locAcc","PC"); await pg.fill("#locUbic","D:\\Fotos")
+    await pg.set_input_files("#locDir","/tmp/fcp/disp/Fotos"); await pg.wait_for_timeout(1500)
+    await pg.click("#cmpBtn"); await pg.wait_for_timeout(1500)
+    await pg.click('.tile[data-tab="local"]'); await pg.wait_for_timeout(300)
+    names = lambda: pg.eval_on_selector_all("#list .it .nm", "e=>e.map(x=>x.textContent.trim())")
+    print("original", await names())
+    await pg.select_option("#fOrd","size"); print("tam desc", await names(), await pg.text_content("#fDir"))
+    await pg.click("#fDir"); print("tam asc", await names(), await pg.text_content("#fDir"))
+    await pg.select_option("#fOrd","name"); print("nombre", await names(), await pg.text_content("#fDir"))
+    await pg.select_option("#fOrd","ubic"); print("ubic", await names())
+    await pg.click('.tile[data-tab="ambos"]'); await pg.wait_for_timeout(300)
+    print("ambos lado visible:", await pg.is_visible("#fLado"), await names())
+    await pg.click('.tile[data-tab="local"]'); await pg.wait_for_timeout(300)
+    btn = pg.locator('#list [data-cp]').first; await btn.click(); await pg.wait_for_timeout(300)
+    print("copiado:", await pg.evaluate("navigator.clipboard.readText()"), "|", await pg.text_content("#toast"))
+    async with ctx.expect_page() as np:
+      await pg.locator('#list [data-ab]').first.click()
+    nw = await np.value; await nw.wait_for_load_state(); print("abierto:", nw.url[:20], await nw.evaluate("document.contentType"))
+    await pg.click('.tile[data-tab="nube"]'); await pg.wait_for_timeout(300)
+    await pg.locator('#list [data-cp]').first.click(); await pg.wait_for_timeout(200)
+    print("copiado resp:", await pg.evaluate("navigator.clipboard.readText()"))
+    await pg.reload(); await pg.wait_for_timeout(800)
+    print("orden guardado:", await pg.input_value("#fOrd"), await pg.text_content("#fDir"))
+    await pg.set_input_files("#rsDir","/tmp/fcp/resp/Fotos"); await pg.wait_for_timeout(1200); await pg.set_input_files("#locDir","/tmp/fcp/disp/Fotos"); await pg.wait_for_timeout(1200); await pg.click("#cmpBtn"); await pg.wait_for_timeout(1200); await pg.click('.tile[data-tab="ambos"]'); await pg.wait_for_timeout(500)
+    await pg.locator("#resCard .tabs").scroll_into_view_if_needed(); await pg.screenshot(path="/tmp/fcp/shot.png")
+    print("errores:", errs)
+    await b.close()
+asyncio.run(main())
